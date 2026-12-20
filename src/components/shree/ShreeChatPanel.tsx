@@ -1,0 +1,902 @@
+'use client';
+
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import Link from 'next/link';
+import {
+  AlertTriangle,
+  ArrowUpRight,
+  Bookmark,
+  BookOpen,
+  Check,
+  Copy,
+  Download,
+  History,
+  Maximize2,
+  Minimize2,
+  Minus,
+  Plus,
+  RotateCcw,
+  Send,
+  Sparkles,
+  Square,
+  ThumbsUp,
+  Trash2,
+  X,
+} from 'lucide-react';
+import { ShreeBrandLogo } from '@/components/shree/ShreeBrandLogo';
+import { ShreeMarkdown } from '@/components/shree/ShreeMarkdown';
+import { getContextualSuggestedPrompts } from '@/lib/shree/page-context';
+import { cn } from '@/lib/utils';
+import type {
+  ShreeChatMessage,
+  ShreeConversationDetail,
+  ShreeConversationSummary,
+  ShreePageContext,
+  ShreePublicConfig,
+  ShreeResourceMatch,
+  ShreeSuggestedAction,
+} from '@/types/shree';
+
+let clientTurnSeq = 0;
+
+function createClientTurnIds(): {
+  userMsgId: string;
+  assistantMsgId: string;
+  nowIso: string;
+} {
+  clientTurnSeq += 1;
+  return {
+    userMsgId: `u-${clientTurnSeq}`,
+    assistantMsgId: `a-${clientTurnSeq}`,
+    nowIso: new Date().toISOString(),
+  };
+}
+
+interface ShreeChatPanelProps {
+  config: ShreePublicConfig;
+  mode: 'widget' | 'studio';
+  pageContext?: ShreePageContext | null;
+  isMaximized?: boolean;
+  onToggleMaximize?: () => void;
+  onMinimize?: () => void;
+  onClose?: () => void;
+  className?: string;
+}
+
+function ConfirmBookmarkActionButton({
+  action,
+}: {
+  action: Extract<ShreeSuggestedAction, { kind: 'bookmark_resource' }>;
+}) {
+  const [status, setStatus] = useState<'idle' | 'saving' | 'saved' | 'removed' | 'error'>('idle');
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+
+  const handleConfirm = async () => {
+    if (status === 'saving') return;
+    setStatus('saving');
+    setErrorMsg(null);
+    try {
+      const res = await fetch(`/api/resources/${encodeURIComponent(action.resourceId)}/bookmark`, {
+        method: 'POST',
+      });
+      const json = (await res.json().catch(() => ({}))) as {
+        bookmarked?: boolean;
+        error?: string;
+      };
+      if (!res.ok) {
+        setStatus('error');
+        setErrorMsg(json.error || 'Could not update bookmark.');
+        return;
+      }
+      setStatus(json.bookmarked ? 'saved' : 'removed');
+    } catch {
+      setStatus('error');
+      setErrorMsg('Network error updating bookmark.');
+    }
+  };
+
+  return (
+    <div className="flex flex-col gap-1">
+      <button
+        type="button"
+        onClick={() => void handleConfirm()}
+        disabled={status === 'saving'}
+        className={cn(
+          'inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)] motion-reduce:transition-none',
+          status === 'saved'
+            ? 'border-emerald-500/40 bg-emerald-500/12 text-emerald-700 dark:text-emerald-300'
+            : 'border-[var(--accent-border)] bg-[var(--accent-soft)] text-[var(--accent)] hover:bg-[var(--shree-chip-hover)]',
+        )}
+      >
+        {status === 'saved' ? (
+          <>
+            <Check className="h-3 w-3 shrink-0" aria-hidden="true" />
+            <span>Bookmarked in Library</span>
+          </>
+        ) : status === 'removed' ? (
+          <>
+            <Bookmark className="h-3 w-3 shrink-0" aria-hidden="true" />
+            <span>Removed from Bookmarks</span>
+          </>
+        ) : (
+          <>
+            <Bookmark className="h-3 w-3 shrink-0" aria-hidden="true" />
+            <span>{status === 'saving' ? 'Saving...' : action.label}</span>
+          </>
+        )}
+      </button>
+      {errorMsg && <span className="text-[10px] text-red-600 dark:text-red-400">{errorMsg}</span>}
+    </div>
+  );
+}
+
+function SuggestedActionsBar({
+  actions,
+  onNavigate,
+}: {
+  actions: ShreeSuggestedAction[];
+  onNavigate?: () => void;
+}) {
+  if (!actions || actions.length === 0) return null;
+
+  return (
+    <div className="mt-2.5 flex flex-wrap items-center gap-1.5 pt-1">
+      {actions.map((act) =>
+        act.kind === 'navigate' ? (
+          <Link
+            key={act.id}
+            href={act.href}
+            onClick={() => onNavigate?.()}
+            className="inline-flex items-center gap-1 rounded-full border border-[var(--shree-divider)] bg-[var(--shree-control-bg)] px-2.5 py-1 text-[11px] font-medium text-[var(--text-primary)] transition-colors hover:border-[var(--accent-border)] hover:bg-[var(--shree-chip-hover)] hover:text-[var(--accent)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)] motion-reduce:transition-none"
+          >
+            <span>{act.label}</span>
+            <ArrowUpRight className="h-3 w-3 shrink-0 text-[var(--accent)]" aria-hidden="true" />
+          </Link>
+        ) : (
+          <ConfirmBookmarkActionButton key={act.id} action={act} />
+        ),
+      )}
+    </div>
+  );
+}
+
+function ResourceMatchesList({ resources }: { resources: ShreeResourceMatch[] }) {
+  if (!resources || resources.length === 0) return null;
+
+  return (
+    <div className="mt-3 space-y-2 border-t border-[var(--shree-divider)] pt-2.5">
+      <p className="flex items-center gap-1.5 font-mono text-[10px] font-semibold uppercase tracking-wider text-[var(--accent)]">
+        <BookOpen className="h-3 w-3" aria-hidden="true" />
+        <span>Verified BTech Corner Resources</span>
+      </p>
+      <div className="grid gap-2">
+        {resources.map((res) => (
+          <Link
+            key={res.id}
+            href={`/resources/${encodeURIComponent(res.id)}`}
+            className="group flex items-center justify-between gap-2 rounded-xl border border-[var(--shree-divider)] bg-[var(--shree-control-bg)] px-3 py-2 text-xs transition-colors hover:border-[var(--accent-border)] hover:bg-[var(--shree-chip-hover)] motion-reduce:transition-none"
+          >
+            <div className="min-w-0 flex-1">
+              <p className="truncate font-semibold text-[var(--text-primary)] group-hover:text-[var(--accent)]">
+                {res.title}
+              </p>
+              <p className="truncate text-[10px] text-[var(--text-muted)]">
+                {res.categoryName} · {res.subjectName} · {res.branchShortName} · {res.semesterLabel}
+              </p>
+            </div>
+            <div className="flex shrink-0 items-center gap-2 text-[10px] text-[var(--text-secondary)]">
+              <span className="inline-flex items-center gap-0.5">
+                <Download className="h-2.5 w-2.5" aria-hidden="true" />
+                {res.downloadCount}
+              </span>
+              <span className="inline-flex items-center gap-0.5">
+                <ThumbsUp className="h-2.5 w-2.5" aria-hidden="true" />
+                {res.helpfulCount}
+              </span>
+              <ArrowUpRight className="h-3.5 w-3.5 text-[var(--accent)]" aria-hidden="true" />
+            </div>
+          </Link>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+export function ShreeChatPanel({
+  config,
+  mode,
+  pageContext = null,
+  isMaximized = false,
+  onToggleMaximize,
+  onMinimize,
+  onClose,
+  className,
+}: ShreeChatPanelProps) {
+  const [messages, setMessages] = useState<ShreeChatMessage[]>([]);
+  const [conversationId, setConversationId] = useState<string | null>(null);
+  const [input, setInput] = useState('');
+  const [streaming, setStreaming] = useState(false);
+  const [waitingFirstChunk, setWaitingFirstChunk] = useState(false);
+  const [errorBanner, setErrorBanner] = useState<{
+    message: string;
+    setupHint?: string;
+  } | null>(null);
+  const [copiedMsgId, setCopiedMsgId] = useState<string | null>(null);
+
+  const [historyOpen, setHistoryOpen] = useState(false);
+  const [historyLoading, setHistoryLoading] = useState(false);
+  const [conversations, setConversations] = useState<ShreeConversationSummary[]>([]);
+
+  const abortRef = useRef<AbortController | null>(null);
+  const scrollEndRef = useRef<HTMLDivElement>(null);
+  const textareaRef = useRef<HTMLTextAreaElement>(null);
+
+  const scrollToBottom = useCallback(() => {
+    scrollEndRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' });
+  }, []);
+
+  useEffect(() => {
+    scrollToBottom();
+  }, [messages, waitingFirstChunk, scrollToBottom]);
+
+  // Auto-resize composer textarea
+  useEffect(() => {
+    const el = textareaRef.current;
+    if (!el) return;
+    el.style.height = 'auto';
+    el.style.height = `${Math.min(el.scrollHeight, 136)}px`;
+  }, [input]);
+
+  const loadHistory = useCallback(async () => {
+    if (!config.isAuthenticated) return;
+    setHistoryLoading(true);
+    try {
+      const res = await fetch('/api/shree/history', { cache: 'no-store' });
+      if (res.ok) {
+        const json = (await res.json()) as {
+          conversations?: ShreeConversationSummary[];
+        };
+        setConversations(json.conversations ?? []);
+      }
+    } finally {
+      setHistoryLoading(false);
+    }
+  }, [config.isAuthenticated]);
+
+  const openConversation = async (id: string) => {
+    setHistoryLoading(true);
+    try {
+      const res = await fetch(`/api/shree/history?conversationId=${encodeURIComponent(id)}`, {
+        cache: 'no-store',
+      });
+      if (res.ok) {
+        const json = (await res.json()) as { conversation: ShreeConversationDetail };
+        setConversationId(json.conversation.id);
+        setMessages(json.conversation.messages);
+        setErrorBanner(null);
+        setHistoryOpen(false);
+      }
+    } finally {
+      setHistoryLoading(false);
+    }
+  };
+
+  const deleteConversation = async (id: string) => {
+    const res = await fetch(`/api/shree/history?id=${encodeURIComponent(id)}`, {
+      method: 'DELETE',
+    });
+    if (res.ok) {
+      setConversations((prev) => prev.filter((c) => c.id !== id));
+      if (conversationId === id) {
+        setConversationId(null);
+        setMessages([]);
+      }
+    }
+  };
+
+  const clearAllHistory = async () => {
+    const res = await fetch('/api/shree/history?all=true', { method: 'DELETE' });
+    if (res.ok) {
+      setConversations([]);
+      setConversationId(null);
+      setMessages([]);
+    }
+  };
+
+  const startNewChat = () => {
+    abortRef.current?.abort();
+    setStreaming(false);
+    setWaitingFirstChunk(false);
+    setMessages([]);
+    setConversationId(null);
+    setErrorBanner(null);
+    setHistoryOpen(false);
+    textareaRef.current?.focus();
+  };
+
+  const copyMessage = async (msgId: string, text: string) => {
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopiedMsgId(msgId);
+      setTimeout(() => setCopiedMsgId(null), 1600);
+    } catch {
+      // Ignore clipboard restriction
+    }
+  };
+
+  const stopGenerating = () => {
+    abortRef.current?.abort();
+    setStreaming(false);
+    setWaitingFirstChunk(false);
+  };
+
+  const sendMessage = async (overrideText?: string) => {
+    const trimmed = (overrideText ?? input).trim();
+    if (!trimmed || streaming) return;
+
+    setErrorBanner(null);
+    const { userMsgId, assistantMsgId, nowIso } = createClientTurnIds();
+
+    const nextHistory: ShreeChatMessage[] = [
+      ...messages,
+      { id: userMsgId, role: 'user', content: trimmed, createdAt: nowIso },
+    ];
+
+    setMessages([
+      ...nextHistory,
+      {
+        id: assistantMsgId,
+        role: 'assistant',
+        content: '',
+        matchedResources: [],
+        actions: [],
+        createdAt: nowIso,
+      },
+    ]);
+    if (!overrideText) setInput('');
+    setStreaming(true);
+    setWaitingFirstChunk(true);
+
+    const controller = new AbortController();
+    abortRef.current = controller;
+
+    try {
+      const apiTurns = nextHistory.slice(-24).map((m) => ({
+        role: m.role,
+        content: m.content,
+      }));
+
+      const res = await fetch('/api/shree/chat', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          conversationId,
+          ...(pageContext ? { pageContext } : {}),
+          messages: apiTurns,
+        }),
+        signal: controller.signal,
+      });
+
+      const contentType = res.headers.get('content-type') || '';
+      if (!res.ok || !contentType.includes('text/event-stream')) {
+        const json = (await res.json().catch(() => ({}))) as {
+          error?: string;
+          setupHint?: string;
+        };
+        setMessages((prev) => prev.filter((m) => m.id !== assistantMsgId));
+        setErrorBanner({
+          message: json.error || 'SHREE could not respond right now.',
+          setupHint: json.setupHint,
+        });
+        setStreaming(false);
+        setWaitingFirstChunk(false);
+        return;
+      }
+
+      if (!res.body) {
+        throw new Error('Missing SSE stream body');
+      }
+
+      const reader = res.body.getReader();
+      const decoder = new TextDecoder();
+      let buffer = '';
+
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        buffer += decoder.decode(value, { stream: true });
+
+        const frames = buffer.split(/\n\n/);
+        buffer = frames.pop() ?? '';
+
+        for (const frame of frames) {
+          const eventLine = frame.split('\n').find((l) => l.startsWith('event: '));
+          const dataLine = frame.split('\n').find((l) => l.startsWith('data: '));
+          if (!dataLine) continue;
+
+          const eventName = eventLine ? eventLine.slice(7).trim() : 'message';
+          let payload: Record<string, unknown> = {};
+          try {
+            payload = JSON.parse(dataLine.slice(6)) as Record<string, unknown>;
+          } catch {
+            continue;
+          }
+
+          if (eventName === 'meta') {
+            if (typeof payload.conversationId === 'string') {
+              setConversationId(payload.conversationId);
+            }
+          } else if (eventName === 'resources') {
+            const resources = Array.isArray(payload.resources)
+              ? (payload.resources as ShreeResourceMatch[])
+              : [];
+            setMessages((prev) =>
+              prev.map((m) =>
+                m.id === assistantMsgId ? { ...m, matchedResources: resources } : m,
+              ),
+            );
+          } else if (eventName === 'actions') {
+            const actions = Array.isArray(payload.actions)
+              ? (payload.actions as ShreeSuggestedAction[])
+              : [];
+            setMessages((prev) =>
+              prev.map((m) => (m.id === assistantMsgId ? { ...m, actions } : m)),
+            );
+          } else if (eventName === 'delta') {
+            const textChunk = typeof payload.text === 'string' ? payload.text : '';
+            if (textChunk) {
+              setWaitingFirstChunk(false);
+              setMessages((prev) =>
+                prev.map((m) =>
+                  m.id === assistantMsgId ? { ...m, content: m.content + textChunk } : m,
+                ),
+              );
+            }
+          } else if (eventName === 'error') {
+            const msg =
+              typeof payload.error === 'string'
+                ? payload.error
+                : 'SHREE encountered an AI provider error.';
+            setErrorBanner({ message: msg });
+            setMessages((prev) =>
+              prev.filter((m) => m.id !== assistantMsgId || m.content.trim().length > 0),
+            );
+          }
+        }
+      }
+    } catch (err) {
+      if ((err as { name?: string })?.name !== 'AbortError') {
+        setErrorBanner({
+          message: 'Network error communicating with SHREE AI. Check your connection and retry.',
+        });
+        setMessages((prev) =>
+          prev.filter((m) => m.id !== assistantMsgId || m.content.trim().length > 0),
+        );
+      }
+    } finally {
+      setStreaming(false);
+      setWaitingFirstChunk(false);
+    }
+  };
+
+  const handleKeyDown = (event: React.KeyboardEvent<HTMLTextAreaElement>) => {
+    if (event.key === 'Enter' && !event.shiftKey) {
+      event.preventDefault();
+      void sendMessage();
+    }
+  };
+
+  const statusLabel = !config.enabled
+    ? 'Paused'
+    : !config.aiConfigured
+      ? 'Setup Needed'
+      : 'Online';
+
+  const statusDotClass = !config.enabled
+    ? 'bg-amber-500'
+    : !config.aiConfigured
+      ? 'bg-amber-500'
+      : 'bg-emerald-500';
+
+  const activeSuggestedPrompts = getContextualSuggestedPrompts(
+    pageContext,
+    config.suggestedPrompts,
+  );
+
+  const lastUserMessageText =
+    [...messages].reverse().find((m) => m.role === 'user')?.content ?? '';
+
+  return (
+    <div
+      className={cn(
+        'shree-matte-window flex min-h-0 flex-col overflow-hidden rounded-2xl',
+        mode === 'studio'
+          ? 'h-[calc(100dvh-10rem)] min-h-[480px] max-h-[820px] w-full sm:h-[calc(100dvh-12rem)] sm:min-h-[540px]'
+          : 'h-full w-full',
+        className,
+      )}
+    >
+      {/* Header Bar — strict CSS Grid prevents brand vs action button collision at any width */}
+      <div className="shree-matte-header grid shrink-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-2 px-3.5 py-2.5 sm:px-4 sm:py-3">
+        <div className="flex min-w-0 items-center gap-2">
+          <ShreeBrandLogo size="sm" className="shrink-0" />
+          <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-[var(--shree-divider)] bg-[var(--shree-control-bg)] px-2 py-0.5 text-[10px] font-medium text-[var(--text-secondary)]">
+            <span className={cn('h-1.5 w-1.5 rounded-full', statusDotClass)} aria-hidden="true" />
+            <span>{statusLabel}</span>
+          </span>
+        </div>
+
+        <div className="flex shrink-0 items-center gap-1.5">
+          {config.isAuthenticated && (
+            <button
+              type="button"
+              onClick={() => {
+                const next = !historyOpen;
+                setHistoryOpen(next);
+                if (next) void loadHistory();
+              }}
+              title="Saved conversations"
+              aria-label="Toggle saved conversations"
+              className={cn(
+                'inline-flex h-8 shrink-0 items-center justify-center gap-1 rounded-full px-2 text-[11px] font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)] motion-reduce:transition-none sm:px-2.5',
+                historyOpen
+                  ? 'border border-[var(--accent-border)] bg-[var(--accent-soft)] text-[var(--accent)]'
+                  : 'shree-matte-pill text-[var(--text-secondary)] hover:text-[var(--text-primary)]',
+              )}
+            >
+              <History className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+              <span className="hidden md:inline">History</span>
+            </button>
+          )}
+
+          <button
+            type="button"
+            onClick={startNewChat}
+            title="Start New Chat"
+            aria-label="Start New Chat"
+            className="shree-matte-pill inline-flex h-8 shrink-0 items-center justify-center gap-1 rounded-full px-2 text-[11px] font-medium text-[var(--text-secondary)] transition-colors hover:text-[var(--text-primary)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)] motion-reduce:transition-none sm:px-2.5"
+          >
+            <Plus className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+            <span className="hidden sm:inline">New Chat</span>
+          </button>
+
+          {mode === 'widget' && (
+            <div className="flex shrink-0 items-center gap-1.5 border-l border-[var(--shree-divider)] pl-1.5">
+              {onMinimize && (
+                <button
+                  type="button"
+                  onClick={onMinimize}
+                  title="Minimize"
+                  aria-label="Minimize SHREE AI"
+                  className="shree-matte-pill inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-[var(--text-secondary)] transition-colors hover:text-[var(--text-primary)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)] motion-reduce:transition-none"
+                >
+                  <Minus className="h-3.5 w-3.5" aria-hidden="true" />
+                </button>
+              )}
+
+              {onToggleMaximize && (
+                <button
+                  type="button"
+                  onClick={onToggleMaximize}
+                  title={isMaximized ? 'Restore size' : 'Maximize'}
+                  aria-label={isMaximized ? 'Restore chat size' : 'Maximize chat window'}
+                  className="shree-matte-pill hidden h-8 w-8 shrink-0 items-center justify-center rounded-full text-[var(--text-secondary)] transition-colors hover:text-[var(--text-primary)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)] motion-reduce:transition-none sm:inline-flex"
+                >
+                  {isMaximized ? (
+                    <Minimize2 className="h-3.5 w-3.5" aria-hidden="true" />
+                  ) : (
+                    <Maximize2 className="h-3.5 w-3.5" aria-hidden="true" />
+                  )}
+                </button>
+              )}
+
+              {onClose && (
+                <button
+                  type="button"
+                  onClick={onClose}
+                  title="Close"
+                  aria-label="Close SHREE AI"
+                  className="shree-matte-pill inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-[var(--text-secondary)] transition-colors hover:border-red-500/40 hover:bg-red-500/10 hover:text-red-500 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-500 motion-reduce:transition-none"
+                >
+                  <X className="h-3.5 w-3.5" aria-hidden="true" />
+                </button>
+              )}
+            </div>
+          )}
+        </div>
+      </div>
+
+      {/* Scrollable Chat Body — min-h-0 flex-1 prevents colliding with bottom composer */}
+      <div className="relative min-h-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain px-3.5 py-4 sm:px-5">
+        {historyOpen ? (
+          <div className="space-y-3">
+            <div className="flex items-center justify-between gap-2">
+              <p className="font-mono text-[11px] font-semibold uppercase tracking-wider text-[var(--accent)]">
+                Your Saved Conversations
+              </p>
+              {conversations.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => void clearAllHistory()}
+                  className="text-[11px] font-medium text-red-600 hover:underline dark:text-red-400"
+                >
+                  Clear All
+                </button>
+              )}
+            </div>
+
+            {historyLoading ? (
+              <div className="space-y-2">
+                {[1, 2, 3].map((k) => (
+                  <div key={k} className="liquid-skeleton h-12 w-full rounded-xl" />
+                ))}
+              </div>
+            ) : conversations.length === 0 ? (
+              <div className="rounded-2xl border border-[var(--shree-divider)] bg-[var(--shree-chip-bg)] p-6 text-center text-xs text-[var(--text-secondary)]">
+                No saved conversations yet. Start chatting with SHREE to save your private study history automatically.
+              </div>
+            ) : (
+              <div className="space-y-2">
+                {conversations.map((conv) => (
+                  <div
+                    key={conv.id}
+                    className={cn(
+                      'flex items-center justify-between gap-2 rounded-xl border p-3 text-xs transition-colors motion-reduce:transition-none',
+                      conversationId === conv.id
+                        ? 'border-[var(--accent-border)] bg-[var(--accent-soft)]'
+                        : 'border-[var(--shree-divider)] bg-[var(--shree-chip-bg)] hover:border-[var(--accent-border)]',
+                    )}
+                  >
+                    <button
+                      type="button"
+                      onClick={() => void openConversation(conv.id)}
+                      className="min-w-0 flex-1 text-left"
+                    >
+                      <p className="truncate font-semibold text-[var(--text-primary)]">
+                        {conv.title}
+                      </p>
+                      <p className="mt-0.5 font-mono text-[10px] text-[var(--text-muted)]">
+                        {new Date(conv.updatedAt).toLocaleDateString('en-IN', {
+                          day: '2-digit',
+                          month: 'short',
+                        })}
+                      </p>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => void deleteConversation(conv.id)}
+                      aria-label={`Delete conversation ${conv.title}`}
+                      className="shrink-0 rounded-lg p-1.5 text-[var(--text-muted)] hover:bg-red-500/12 hover:text-red-500"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        ) : messages.length === 0 ? (
+          /* Welcome Screen — min-h-full (never locked h-full) scrolls safely on short viewports */
+          <div className="flex min-h-full flex-col justify-between gap-5 py-1">
+            <div className="my-auto flex w-full flex-col items-center text-center">
+              <div className="mb-3 flex justify-center">
+                <ShreeBrandLogo size="lg" showTagline />
+              </div>
+
+              {config.userSummary && (
+                <span className="mb-3 inline-flex max-w-full items-center gap-1.5 rounded-full border border-[var(--accent-border)] bg-[var(--accent-soft)] px-3 py-1 font-mono text-[10px] font-medium text-[var(--accent)]">
+                  <Sparkles className="h-3 w-3 shrink-0" aria-hidden="true" />
+                  <span className="truncate">
+                    {config.userSummary.firstName} · {config.userSummary.branchShortName} ·{' '}
+                    {config.userSummary.semesterLabel}
+                  </span>
+                </span>
+              )}
+
+              <p className="max-w-sm whitespace-pre-line text-sm leading-relaxed font-medium text-[var(--text-primary)]">
+                {config.welcomeMessage}
+              </p>
+
+              {!config.aiConfigured && (
+                <div className="mt-4 w-full max-w-md rounded-2xl border border-amber-500/35 bg-amber-500/10 p-3.5 text-left text-xs text-amber-800 dark:text-amber-200">
+                  <p className="flex items-center gap-1.5 font-semibold">
+                    <AlertTriangle className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                    <span>AI Provider Setup Required</span>
+                  </p>
+                  <p className="mt-1 text-[11px] leading-relaxed">
+                    Add <code className="font-mono font-semibold">GEMINI_API_KEY</code> in{' '}
+                    <code className="font-mono">.env.local</code> on the server to activate live SHREE responses.
+                  </p>
+                </div>
+              )}
+
+              {!config.enabled && (
+                <div className="mt-4 w-full max-w-md rounded-2xl border border-amber-500/35 bg-amber-500/10 p-3.5 text-xs text-amber-800 dark:text-amber-200">
+                  SHREE AI is currently paused by platform administrators.
+                </div>
+              )}
+
+              {/* Suggested Prompts — contextual page-aware 2-column Grid */}
+              <div className="mt-5 grid w-full max-w-lg grid-cols-1 gap-2 sm:grid-cols-2">
+                {activeSuggestedPrompts.map((prompt) => (
+                  <button
+                    key={prompt}
+                    type="button"
+                    disabled={!config.enabled}
+                    onClick={() => void sendMessage(prompt)}
+                    className="flex min-h-[42px] w-full items-center justify-start gap-2 rounded-xl border border-[var(--shree-divider)] bg-[var(--shree-chip-bg)] px-3 py-2 text-left text-xs font-medium leading-snug text-[var(--text-primary)] transition-colors hover:border-[var(--accent-border)] hover:bg-[var(--shree-chip-hover)] hover:text-[var(--accent)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)] disabled:opacity-50 motion-reduce:transition-none"
+                  >
+                    <Sparkles className="h-3.5 w-3.5 shrink-0 text-[var(--accent)]" aria-hidden="true" />
+                    <span className="line-clamp-2">{prompt}</span>
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {!config.isAuthenticated && (
+              <p className="shrink-0 text-center text-[11px] text-[var(--text-muted)]">
+                <Link href="/login" className="font-semibold text-[var(--accent)] hover:underline">
+                  Sign in
+                </Link>{' '}
+                to save private chat history and personalize semester notes.
+              </p>
+            )}
+          </div>
+        ) : (
+          /* Active Message Thread */
+          <div className="space-y-4">
+            {messages.map((msg) => {
+              const isUser = msg.role === 'user';
+              return (
+                <div
+                  key={msg.id}
+                  className={cn(
+                    'flex w-full min-w-0 items-start gap-2.5',
+                    isUser ? 'justify-end' : 'justify-start',
+                  )}
+                >
+                  {!isUser && (
+                    <div className="mt-1 shrink-0">
+                      <ShreeBrandLogo iconOnly size="sm" />
+                    </div>
+                  )}
+
+                  <div
+                    className={cn(
+                      'min-w-0 overflow-hidden rounded-2xl px-3.5 py-2.5 sm:px-4 sm:py-3',
+                      isUser
+                        ? 'shree-matte-bubble-user max-w-[84%] rounded-tr-sm'
+                        : 'shree-matte-bubble-assistant max-w-[calc(100%-2.5rem)] rounded-tl-sm sm:max-w-[85%]',
+                    )}
+                  >
+                    {isUser ? (
+                      <p className="whitespace-pre-wrap break-words text-[13px] leading-relaxed">
+                        {msg.content}
+                      </p>
+                    ) : msg.content ? (
+                      <div className="min-w-0 max-w-full space-y-2">
+                        <ShreeMarkdown content={msg.content} />
+                        <ResourceMatchesList resources={msg.matchedResources ?? []} />
+                        <SuggestedActionsBar
+                          actions={msg.actions ?? []}
+                          onNavigate={mode === 'widget' ? onMinimize : undefined}
+                        />
+                        <div className="flex items-center justify-end border-t border-[var(--shree-divider)] pt-2">
+                          <button
+                            type="button"
+                            onClick={() => void copyMessage(msg.id, msg.content)}
+                            className="inline-flex items-center gap-1 rounded-full border border-transparent px-2.5 py-1 text-[10px] font-medium text-[var(--text-secondary)] transition-colors hover:border-[var(--shree-divider)] hover:bg-[var(--shree-control-bg)] hover:text-[var(--text-primary)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)] motion-reduce:transition-none"
+                          >
+                            {copiedMsgId === msg.id ? (
+                              <>
+                                <Check className="h-3 w-3 text-emerald-500" aria-hidden="true" />
+                                <span>Copied</span>
+                              </>
+                            ) : (
+                              <>
+                                <Copy className="h-3 w-3" aria-hidden="true" />
+                                <span>Copy Response</span>
+                              </>
+                            )}
+                          </button>
+                        </div>
+                      </div>
+                    ) : (
+                      /* Typing Indicator */
+                      <div className="flex items-center gap-1.5 py-1.5" aria-label="SHREE is typing">
+                        <span className="h-2 w-2 animate-bounce rounded-full bg-[var(--accent)] [animation-delay:-0.25s] motion-reduce:animate-none" />
+                        <span className="h-2 w-2 animate-bounce rounded-full bg-[var(--accent)] [animation-delay:-0.12s] motion-reduce:animate-none" />
+                        <span className="h-2 w-2 animate-bounce rounded-full bg-[var(--accent)] motion-reduce:animate-none" />
+                      </div>
+                    )}
+                  </div>
+                </div>
+              );
+            })}
+
+            {errorBanner && (
+              <div
+                role="alert"
+                className="animate-error-shake rounded-2xl border border-red-500/35 bg-red-500/10 p-3.5 text-xs text-red-700 dark:text-red-300"
+              >
+                <p className="font-semibold">{errorBanner.message}</p>
+                {errorBanner.setupHint && (
+                  <p className="mt-1 text-[11px] opacity-90">{errorBanner.setupHint}</p>
+                )}
+                {lastUserMessageText && config.enabled && (
+                  <button
+                    type="button"
+                    onClick={() => void sendMessage(lastUserMessageText)}
+                    className="mt-2 inline-flex items-center gap-1 rounded-full border border-red-500/30 bg-red-500/10 px-2.5 py-1 text-[11px] font-medium hover:bg-red-500/18"
+                  >
+                    <RotateCcw className="h-3 w-3" aria-hidden="true" />
+                    <span>Retry question</span>
+                  </button>
+                )}
+              </div>
+            )}
+
+            <div ref={scrollEndRef} />
+          </div>
+        )}
+      </div>
+
+      {/* Fixed Bottom Input Bar — strictly shrink-0, zero overlap with scrollable body */}
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          void sendMessage();
+        }}
+        className="shree-matte-footer shrink-0 px-3 pt-2.5 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:px-4 sm:py-3"
+      >
+        <div className="shree-matte-input flex items-end gap-2.5 rounded-2xl p-2">
+          <textarea
+            ref={textareaRef}
+            rows={1}
+            maxLength={4000}
+            value={input}
+            disabled={!config.enabled}
+            onChange={(e) => setInput(e.target.value)}
+            onKeyDown={handleKeyDown}
+            placeholder={
+              config.enabled
+                ? 'Ask SHREE in English or Hinglish... (Enter to send)'
+                : 'SHREE AI is currently paused'
+            }
+            aria-label="Message SHREE AI"
+            className="min-h-[24px] max-h-32 w-full min-w-0 flex-1 resize-none bg-transparent px-1.5 py-1 text-[13px] leading-relaxed text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none disabled:cursor-not-allowed disabled:opacity-60"
+          />
+
+          <div className="flex shrink-0 items-center">
+            {streaming ? (
+              <button
+                type="button"
+                onClick={stopGenerating}
+                title="Stop generating"
+                aria-label="Stop response"
+                className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-red-500/35 bg-red-500/12 text-red-600 transition-transform hover:scale-105 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-500 dark:text-red-400"
+              >
+                <Square className="h-3.5 w-3.5 fill-current" aria-hidden="true" />
+              </button>
+            ) : (
+              <button
+                type="submit"
+                disabled={!config.enabled || !input.trim()}
+                title="Send message"
+                aria-label="Send message"
+                className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[var(--shree-send-bg)] text-[var(--shree-send-fg)] shadow-xs transition-all hover:bg-[var(--shree-send-hover)] active:scale-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)] disabled:cursor-not-allowed disabled:opacity-45 disabled:hover:bg-[var(--shree-send-bg)] motion-reduce:transition-none"
+              >
+                <Send className="h-4 w-4" aria-hidden="true" />
+              </button>
+            )}
+          </div>
+        </div>
+
+        <div className="mt-1.5 flex flex-wrap items-center justify-between gap-2 px-1 text-[10px] text-[var(--text-muted)]">
+          <span>AI assistant · Double-check critical formulas</span>
+          <span className="hidden sm:inline">Shift + Enter for newline</span>
+        </div>
+      </form>
+    </div>
+  );
+}

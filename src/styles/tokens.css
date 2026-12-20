@@ -1,0 +1,337 @@
+:root,
+[data-theme='light'] {
+  color-scheme: light;
+
+  /* Brand & Structural Palette (Light Default) */
+  --bg-primary: #F8FAFF;
+  --bg-elevated: #FFFFFF;
+  --bg-subtle: #EEF2FA;
+  --bg-inverse: #101B35;
+  --bg-inverse-elevated: #18274B;
+
+  --text-primary: #101B35;
+  --text-secondary: #536078;
+  --text-muted: #768299;
+  --text-on-inverse: #F8F9FC;
+  --text-on-inverse-muted: #B6C2D9;
+
+  --border-default: rgba(16, 27, 53, 0.09);
+  --border-strong: rgba(16, 27, 53, 0.16);
+  --border-inverse: rgba(248, 249, 252, 0.16);
+
+  /* Unified Liquid Glass Design Tokens (Light) */
+  --glass-radius: 1.5rem;
+  --glass-radius-sm: 0.875rem;
+  --glass-radius-pill: 9999px;
+  --glass-blur-nav: 18px;
+  --glass-blur-card: 16px;
+  --glass-blur-strong: 22px;
+
+  --glass-nav-bg: rgba(255, 255, 255, 0.56);
+  --glass-nav-bg-scrolled: rgba(255, 255, 255, 0.78);
+  --glass-nav-border: rgba(36, 89, 197, 0.16);
+  --glass-nav-glow: 0 12px 34px -14px rgba(16, 27, 53, 0.12), 0 0 24px -10px rgba(36, 89, 197, 0.18);
+
+  --glass-surface: rgba(255, 255, 255, 0.62);
+  --glass-surface-strong: rgba(255, 255, 255, 0.84);
+  --glass-surface-subtle: rgba(240, 246, 255, 0.52);
+  --glass-input-bg: rgba(255, 255, 255, 0.74);
+  --glass-fallback-surface: #FFFFFF;
+  --glass-fallback-strong: #FFFFFF;
+
+  --glass-stroke: rgba(16, 27, 53, 0.09);
+  --glass-stroke-accent: rgba(36, 89, 197, 0.28);
+  --glass-border-highlight: rgba(255, 255, 255, 0.85);
+  --glass-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.9);
+  --glass-shadow: 0 16px 40px -18px rgba(16, 27, 53, 0.12), 0 2px 12px -4px rgba(36, 89, 197, 0.08);
+  --glass-shadow-hover: 0 22px 52px -18px rgba(16, 27, 53, 0.16), 0 8px 26px -8px rgba(36, 89, 197, 0.20);
+
+  --shadow-editorial: 0 20px 50px -20px rgba(16, 27, 53, 0.1);
+  --shadow-card-hover: 0 24px 60px -24px rgba(16, 27, 53, 0.16);
+  --grid-line: rgba(36, 89, 197, 0.045);
+
+  /* Default Blue Accent + Liquid Gradient + Glow */
+  --accent: #2459C5;
+  --accent-secondary: #4B83F2;
+  --accent-hover: #1D4CB0;
+  --accent-soft: rgba(36, 89, 197, 0.1);
+  --accent-border: rgba(36, 89, 197, 0.28);
+  --accent-glow: rgba(36, 89, 197, 0.34);
+  --accent-foreground: #FFFFFF;
+
+  --ambient-sky: rgba(56, 189, 248, 0.16);
+  --ambient-violet: rgba(139, 92, 246, 0.12);
+
+  /* Homepage Hero Right-Side Brand Artwork Tokens (Light) */
+  --hero-brand-primary: #17213A;
+  --hero-brand-accent: #7045DE;
+  --hero-brand-glow: radial-gradient(closest-side, rgba(112, 69, 222, 0.12), rgba(56, 189, 248, 0.10) 58%, transparent 100%);
+  --hero-brand-primary-shadow: 0 4px 20px rgba(23, 33, 58, 0.08);
+  --hero-brand-accent-shadow: 0 4px 16px rgba(112, 69, 222, 0.12);
+  --hero-brand-logo-filter: none;
+
+  /* SHREE AI Matte Transparent Frosted Glass Tokens (Light — soft white/lavender) */
+  --shree-window-bg: rgba(248, 246, 255, 0.58);
+  --shree-window-border: rgba(112, 69, 222, 0.16);
+  --shree-window-shadow: 0 20px 50px -20px rgba(16, 27, 53, 0.16), 0 4px 16px -6px rgba(112, 69, 222, 0.08);
+  --shree-window-fallback: #F4F2FC;
+  --shree-header-bg: rgba(250, 248, 255, 0.34);
+  --shree-divider: rgba(112, 69, 222, 0.12);
+  --shree-control-bg: rgba(255, 255, 255, 0.44);
+  --shree-control-hover: rgba(112, 69, 222, 0.09);
+  --shree-assistant-bubble-bg: rgba(255, 255, 255, 0.62);
+  --shree-assistant-bubble-border: rgba(16, 27, 53, 0.08);
+  --shree-assistant-bubble-text: #101B35;
+  --shree-user-bubble-bg: rgba(124, 92, 232, 0.14);
+  --shree-user-bubble-border: rgba(112, 69, 222, 0.24);
+  --shree-user-bubble-text: #1B1740;
+  --shree-chip-bg: rgba(255, 255, 255, 0.48);
+  --shree-chip-hover: rgba(124, 92, 232, 0.11);
+  --shree-input-bar-bg: rgba(248, 246, 255, 0.32);
+  --shree-input-shell-bg: rgba(255, 255, 255, 0.54);
+  --shree-input-shell-border: rgba(112, 69, 222, 0.16);
+  --shree-send-bg: #5E46C8;
+  --shree-send-hover: #4E37B5;
+  --shree-send-fg: #FFFFFF;
+  --shree-launcher-bg: rgba(250, 248, 255, 0.66);
+  --shree-launcher-border: rgba(112, 69, 222, 0.24);
+  --shree-launcher-shadow: 0 12px 30px -10px rgba(16, 27, 53, 0.18), 0 2px 10px -4px rgba(112, 69, 222, 0.12);
+}
+
+[data-theme='dark'] {
+  color-scheme: dark;
+
+  --bg-primary: #091020;
+  --bg-elevated: #0F1A32;
+  --bg-subtle: #152342;
+  --bg-inverse: #F8F9FC;
+  --bg-inverse-elevated: #FFFFFF;
+
+  --text-primary: #F4F7FC;
+  --text-secondary: #B4C1D8;
+  --text-muted: #8493AF;
+  --text-on-inverse: #101B35;
+  --text-on-inverse-muted: #5C6578;
+
+  --border-default: rgba(244, 247, 252, 0.11);
+  --border-strong: rgba(244, 247, 252, 0.2);
+  --border-inverse: rgba(16, 27, 53, 0.14);
+
+  /* Unified Liquid Glass Design Tokens (Dark) */
+  --glass-radius: 1.5rem;
+  --glass-radius-sm: 0.875rem;
+  --glass-radius-pill: 9999px;
+  --glass-blur-nav: 18px;
+  --glass-blur-card: 16px;
+  --glass-blur-strong: 22px;
+
+  --glass-nav-bg: rgba(11, 18, 36, 0.56);
+  --glass-nav-bg-scrolled: rgba(11, 18, 36, 0.78);
+  --glass-nav-border: rgba(147, 197, 253, 0.18);
+  --glass-nav-glow: 0 14px 36px -14px rgba(0, 0, 0, 0.65), 0 0 28px -10px rgba(59, 130, 246, 0.24);
+
+  --glass-surface: rgba(13, 21, 42, 0.64);
+  --glass-surface-strong: rgba(13, 21, 42, 0.84);
+  --glass-surface-subtle: rgba(19, 31, 60, 0.52);
+  --glass-input-bg: rgba(11, 18, 38, 0.68);
+  --glass-fallback-surface: #0F1A32;
+  --glass-fallback-strong: #121E3A;
+
+  --glass-stroke: rgba(219, 234, 254, 0.13);
+  --glass-stroke-accent: rgba(91, 142, 244, 0.42);
+  --glass-border-highlight: rgba(255, 255, 255, 0.16);
+  --glass-highlight: inset 0 1px 0 rgba(219, 234, 254, 0.14);
+  --glass-shadow: 0 20px 50px -18px rgba(0, 0, 0, 0.60), 0 4px 18px -6px rgba(59, 130, 246, 0.14);
+  --glass-shadow-hover: 0 26px 60px -18px rgba(0, 0, 0, 0.72), 0 0 28px -8px rgba(59, 130, 246, 0.30);
+
+  --shadow-editorial: 0 24px 60px -24px rgba(0, 0, 0, 0.55);
+  --shadow-card-hover: 0 28px 70px -20px rgba(0, 0, 0, 0.65);
+  --grid-line: rgba(244, 246, 251, 0.04);
+
+  --accent: #5B8EF4;
+  --accent-secondary: #38BDF8;
+  --accent-hover: #7AA4F7;
+  --accent-soft: rgba(91, 142, 244, 0.16);
+  --accent-border: rgba(91, 142, 244, 0.38);
+  --accent-glow: rgba(59, 130, 246, 0.42);
+  --accent-foreground: #071022;
+
+  --ambient-sky: rgba(56, 189, 248, 0.14);
+  --ambient-violet: rgba(139, 92, 246, 0.14);
+
+  /* Homepage Hero Right-Side Brand Artwork Tokens (Dark) */
+  --hero-brand-primary: #F5F5FA;
+  --hero-brand-accent: #A88AFF;
+  --hero-brand-glow: radial-gradient(closest-side, rgba(168, 138, 255, 0.14), rgba(59, 130, 246, 0.10) 58%, transparent 100%);
+  --hero-brand-primary-shadow: 0 6px 24px rgba(168, 138, 255, 0.18);
+  --hero-brand-accent-shadow: 0 4px 18px rgba(168, 138, 255, 0.22);
+  --hero-brand-logo-filter: none;
+
+  /* SHREE AI Matte Transparent Frosted Glass Tokens (Dark — deep navy) */
+  --shree-window-bg: rgba(11, 18, 40, 0.58);
+  --shree-window-border: rgba(191, 219, 254, 0.14);
+  --shree-window-shadow: 0 24px 56px -18px rgba(0, 0, 0, 0.68), 0 4px 20px -8px rgba(15, 23, 42, 0.45);
+  --shree-window-fallback: #0E1730;
+  --shree-header-bg: rgba(15, 24, 52, 0.36);
+  --shree-divider: rgba(191, 219, 254, 0.11);
+  --shree-control-bg: rgba(255, 255, 255, 0.05);
+  --shree-control-hover: rgba(167, 139, 250, 0.15);
+  --shree-assistant-bubble-bg: rgba(17, 29, 60, 0.62);
+  --shree-assistant-bubble-border: rgba(191, 219, 254, 0.12);
+  --shree-assistant-bubble-text: #F2F5FC;
+  --shree-user-bubble-bg: rgba(139, 92, 246, 0.22);
+  --shree-user-bubble-border: rgba(167, 139, 250, 0.30);
+  --shree-user-bubble-text: #F5F3FF;
+  --shree-chip-bg: rgba(20, 32, 66, 0.44);
+  --shree-chip-hover: rgba(139, 92, 246, 0.16);
+  --shree-input-bar-bg: rgba(10, 17, 38, 0.36);
+  --shree-input-shell-bg: rgba(17, 28, 56, 0.56);
+  --shree-input-shell-border: rgba(191, 219, 254, 0.14);
+  --shree-send-bg: #7861DF;
+  --shree-send-hover: #8A75EA;
+  --shree-send-fg: #FFFFFF;
+  --shree-launcher-bg: rgba(13, 21, 46, 0.66);
+  --shree-launcher-border: rgba(167, 139, 250, 0.28);
+  --shree-launcher-shadow: 0 14px 32px -12px rgba(0, 0, 0, 0.72), 0 2px 10px -4px rgba(15, 23, 42, 0.5);
+}
+
+/* Accent Variants: Light Mode */
+[data-theme='light'][data-accent='blue'],
+:root[data-accent='blue'] {
+  --accent: #2459C5;
+  --accent-secondary: #4B83F2;
+  --accent-hover: #1D4CB0;
+  --accent-soft: rgba(36, 89, 197, 0.1);
+  --accent-border: rgba(36, 89, 197, 0.28);
+  --accent-glow: rgba(36, 89, 197, 0.34);
+  --accent-foreground: #FFFFFF;
+}
+
+[data-theme='light'][data-accent='violet'],
+:root[data-accent='violet'] {
+  --accent: #6344DF;
+  --accent-secondary: #8B5CF6;
+  --accent-hover: #4F33C0;
+  --accent-soft: rgba(99, 68, 223, 0.1);
+  --accent-border: rgba(99, 68, 223, 0.28);
+  --accent-glow: rgba(99, 68, 223, 0.32);
+  --accent-foreground: #FFFFFF;
+}
+
+[data-theme='light'][data-accent='emerald'],
+:root[data-accent='emerald'] {
+  --accent: #0F8B6D;
+  --accent-secondary: #14B8A6;
+  --accent-hover: #0B6E56;
+  --accent-soft: rgba(15, 139, 109, 0.1);
+  --accent-border: rgba(15, 139, 109, 0.28);
+  --accent-glow: rgba(15, 139, 109, 0.3);
+  --accent-foreground: #FFFFFF;
+}
+
+[data-theme='light'][data-accent='orange'],
+:root[data-accent='orange'] {
+  --accent: #D95D24;
+  --accent-secondary: #F59E0B;
+  --accent-hover: #B84B1A;
+  --accent-soft: rgba(217, 93, 36, 0.1);
+  --accent-border: rgba(217, 93, 36, 0.28);
+  --accent-glow: rgba(217, 93, 36, 0.3);
+  --accent-foreground: #FFFFFF;
+}
+
+/* Accent Variants: Dark Mode */
+[data-theme='dark'][data-accent='blue'] {
+  --accent: #5B8EF4;
+  --accent-secondary: #38BDF8;
+  --accent-hover: #7AA4F7;
+  --accent-soft: rgba(91, 142, 244, 0.16);
+  --accent-border: rgba(91, 142, 244, 0.38);
+  --accent-glow: rgba(59, 130, 246, 0.44);
+  --accent-foreground: #071022;
+}
+
+[data-theme='dark'][data-accent='violet'] {
+  --accent: #9E89FA;
+  --accent-secondary: #C084FC;
+  --accent-hover: #B3A3FC;
+  --accent-soft: rgba(158, 137, 250, 0.16);
+  --accent-border: rgba(158, 137, 250, 0.38);
+  --accent-glow: rgba(139, 92, 246, 0.42);
+  --accent-foreground: #0A0818;
+}
+
+[data-theme='dark'][data-accent='emerald'] {
+  --accent: #34C7A3;
+  --accent-secondary: #2DD4BF;
+  --accent-hover: #5AD4B6;
+  --accent-soft: rgba(52, 199, 163, 0.16);
+  --accent-border: rgba(52, 199, 163, 0.38);
+  --accent-glow: rgba(45, 212, 191, 0.38);
+  --accent-foreground: #041A14;
+}
+
+[data-theme='dark'][data-accent='orange'] {
+  --accent: #F18857;
+  --accent-secondary: #FBBF24;
+  --accent-hover: #F59F76;
+  --accent-soft: rgba(241, 136, 87, 0.16);
+  --accent-border: rgba(241, 136, 87, 0.38);
+  --accent-glow: rgba(241, 136, 87, 0.38);
+  --accent-foreground: #1F0B04;
+}
+
+/* OLED Transparent Black + Royal Blue Glass Surface Tuning when Dark Liquid Wave Backdrop is Active */
+[data-theme='dark'][data-dark-wave='on'] {
+  --bg-primary: #010207;
+  --bg-elevated: rgba(7, 11, 24, 0.86);
+  --bg-subtle: rgba(12, 19, 40, 0.68);
+
+  --glass-nav-bg: rgba(5, 9, 20, 0.42);
+  --glass-nav-bg-scrolled: rgba(6, 10, 24, 0.66);
+  --glass-nav-border: rgba(147, 197, 253, 0.20);
+  --glass-nav-glow: 0 14px 36px -14px rgba(0, 0, 0, 0.72), 0 0 32px -10px rgba(37, 99, 235, 0.34);
+
+  --glass-surface: rgba(7, 11, 24, 0.50);
+  --glass-surface-strong: rgba(8, 13, 28, 0.78);
+  --glass-surface-subtle: rgba(13, 21, 46, 0.42);
+  --glass-input-bg: rgba(7, 12, 26, 0.66);
+  --glass-fallback-surface: #070B18;
+  --glass-fallback-strong: #090F22;
+
+  --glass-stroke: rgba(191, 219, 254, 0.15);
+  --glass-stroke-accent: rgba(96, 165, 250, 0.44);
+  --glass-highlight: inset 0 1px 0 rgba(219, 234, 254, 0.14);
+  --glass-shadow: 0 20px 52px -18px rgba(0, 0, 0, 0.78), 0 4px 20px -6px rgba(37, 99, 235, 0.18);
+  --glass-shadow-hover: 0 26px 64px -18px rgba(0, 0, 0, 0.86), 0 0 30px -8px rgba(59, 130, 246, 0.34);
+
+  --ambient-sky: rgba(36, 89, 197, 0.08);
+  --ambient-violet: rgba(67, 56, 202, 0.08);
+}
+
+/* Mobile GPU Performance Optimization */
+@media (max-width: 767px) {
+  :root,
+  [data-theme='light'],
+  [data-theme='dark'] {
+    --glass-blur-nav: 12px;
+    --glass-blur-card: 10px;
+    --glass-blur-strong: 14px;
+  }
+}
+
+.hero-brand-logo-light {
+  display: block;
+}
+
+.hero-brand-logo-dark {
+  display: none;
+}
+
+[data-theme='dark'] .hero-brand-logo-light {
+  display: none;
+}
+
+[data-theme='dark'] .hero-brand-logo-dark {
+  display: block;
+}

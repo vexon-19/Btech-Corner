@@ -1,0 +1,717 @@
+'use client';
+
+import React, { useMemo, useState } from 'react';
+import Link from 'next/link';
+import { useRouter } from 'next/navigation';
+import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
+import {
+  Ban,
+  BookOpen,
+  CheckCircle2,
+  Clock,
+  Download,
+  Eye,
+  Loader2,
+  MessageSquare,
+  RotateCcw,
+  Search,
+  ShieldAlert,
+  X,
+} from 'lucide-react';
+import { AdminConfirmModal } from '@/components/admin/AdminConfirmModal';
+import { IdentityBadge } from '@/components/ui/IdentityBadge';
+import { UserAvatar } from '@/components/ui/UserAvatar';
+import { cn } from '@/lib/utils';
+import type { AdminStudentDetailData, AdminStudentListItem } from '@/types/admin';
+import type { BranchOption, SemesterOption } from '@/types/auth';
+
+function formatDate(iso: string): string {
+  try {
+    return new Intl.DateTimeFormat('en-IN', {
+      day: '2-digit',
+      month: 'short',
+      year: 'numeric',
+    }).format(new Date(iso));
+  } catch {
+    return iso.slice(0, 10);
+  }
+}
+
+function formatDateTime(iso: string): string {
+  try {
+    return new Intl.DateTimeFormat('en-IN', {
+      day: '2-digit',
+      month: 'short',
+      year: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit',
+    }).format(new Date(iso));
+  } catch {
+    return iso;
+  }
+}
+
+type SuspensionDurationPreset = 'indefinite' | '24h' | '7d' | '30d' | 'custom';
+
+export function AdminStudentsView({
+  initialStudents,
+  branches,
+  semesters,
+}: {
+  initialStudents: AdminStudentListItem[];
+  branches: BranchOption[];
+  semesters: SemesterOption[];
+}) {
+  const router = useRouter();
+  const prefersReduced = useReducedMotion();
+  const [prevInitial, setPrevInitial] = useState<AdminStudentListItem[]>(initialStudents);
+  const [students, setStudents] = useState<AdminStudentListItem[]>(initialStudents);
+  if (initialStudents !== prevInitial) {
+    setPrevInitial(initialStudents);
+    setStudents(initialStudents);
+  }
+
+  const [q, setQ] = useState('');
+  const [branchId, setBranchId] = useState('');
+  const [semesterId, setSemesterId] = useState('');
+  const [statusFilter, setStatusFilter] = useState<'all' | 'active' | 'suspended' | 'unverified'>('all');
+
+  const [detailOpen, setDetailOpen] = useState(false);
+  const [detailLoading, setDetailLoading] = useState(false);
+  const [selectedDetail, setSelectedDetail] = useState<AdminStudentDetailData | null>(null);
+
+  const [confirmTarget, setConfirmTarget] = useState<AdminStudentListItem | null>(null);
+  const [actionType, setActionType] = useState<'suspend' | 'restore'>('suspend');
+  const [actionReason, setActionReason] = useState('');
+  const [durationPreset, setDurationPreset] = useState<SuspensionDurationPreset>('indefinite');
+  const [customUntil, setCustomUntil] = useState('');
+  const [actionBusy, setActionBusy] = useState(false);
+  const [modalError, setModalError] = useState<string | null>(null);
+  const [toast, setToast] = useState<string | null>(null);
+
+  const filtered = useMemo(() => {
+    const search = q.trim().toLowerCase();
+    return students.filter((s) => {
+      if (branchId && s.branchId !== branchId) return false;
+      if (semesterId && String(s.semesterId) !== semesterId) return false;
+      if (statusFilter === 'active' && (s.isSuspended || !s.emailVerified)) return false;
+      if (statusFilter === 'suspended' && !s.isSuspended) return false;
+      if (statusFilter === 'unverified' && s.emailVerified) return false;
+      if (search) {
+        const matchesName = s.fullName.toLowerCase().includes(search);
+        const matchesBranch = s.branchName.toLowerCase().includes(search);
+        const matchesEnroll = Boolean(s.enrollmentNumber?.toLowerCase().includes(search));
+        if (!matchesName && !matchesBranch && !matchesEnroll) return false;
+      }
+      return true;
+    });
+  }, [branchId, q, semesterId, statusFilter, students]);
+
+  const exportUrl = useMemo(() => {
+    const params = new URLSearchParams({ export: 'csv' });
+    if (q.trim()) params.set('q', q.trim());
+    if (branchId) params.set('branchId', branchId);
+    if (semesterId) params.set('semesterId', semesterId);
+    if (statusFilter !== 'all') params.set('status', statusFilter);
+    return `/api/admin/students?${params.toString()}`;
+  }, [branchId, q, semesterId, statusFilter]);
+
+  const openDetail = async (userId: string) => {
+    setDetailOpen(true);
+    setDetailLoading(true);
+    setSelectedDetail(null);
+    try {
+      const res = await fetch(`/api/admin/students/${encodeURIComponent(userId)}`, {
+        cache: 'no-store',
+      });
+      if (res.ok) {
+        const json = (await res.json()) as AdminStudentDetailData;
+        setSelectedDetail(json);
+      }
+    } finally {
+      setDetailLoading(false);
+    }
+  };
+
+  const executeModeration = async () => {
+    if (!confirmTarget) return;
+    setModalError(null);
+
+    let customIso: string | null = null;
+    if (actionType === 'suspend' && durationPreset === 'custom') {
+      if (!customUntil) {
+        const msg = 'Select a valid custom suspension expiry date and time.';
+        setModalError(msg);
+        setToast(msg);
+        return;
+      }
+      const parsedTs = Date.parse(customUntil);
+      if (!Number.isFinite(parsedTs) || parsedTs <= Date.now() + 60 * 1000) {
+        const msg = 'Custom suspension expiry must be in the future.';
+        setModalError(msg);
+        setToast(msg);
+        return;
+      }
+      customIso = new Date(parsedTs).toISOString();
+    }
+
+    setActionBusy(true);
+    setToast(null);
+    try {
+      const res = await fetch(`/api/admin/students/${encodeURIComponent(confirmTarget.id)}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: actionType,
+          reason: actionReason,
+          durationPreset: actionType === 'suspend' ? durationPreset : 'indefinite',
+          suspendedUntil: customIso,
+        }),
+      });
+      const json = (await res.json()) as {
+        success?: boolean;
+        isSuspended?: boolean;
+        suspendedUntil?: string | null;
+        message?: string;
+        error?: string;
+      };
+      if (!res.ok) {
+        const errMsg = json.error || 'Could not update account status.';
+        setModalError(errMsg);
+        setToast(errMsg);
+        return;
+      }
+
+      const nextSuspended = Boolean(json.isSuspended);
+      const nextUntil = nextSuspended ? (json.suspendedUntil ?? null) : null;
+
+      setStudents((prev) =>
+        prev.map((item) =>
+          item.id === confirmTarget.id
+            ? {
+                ...item,
+                isSuspended: nextSuspended,
+                suspensionReason: nextSuspended ? actionReason : null,
+                suspendedUntil: nextUntil,
+              }
+            : item,
+        ),
+      );
+      if (selectedDetail?.student.id === confirmTarget.id) {
+        setSelectedDetail((prev) =>
+          prev
+            ? {
+                ...prev,
+                student: {
+                  ...prev.student,
+                  isSuspended: nextSuspended,
+                  suspensionReason: nextSuspended ? actionReason : null,
+                  suspendedUntil: nextUntil,
+                },
+              }
+            : prev,
+        );
+      }
+      setToast(json.message || 'Account updated.');
+      setConfirmTarget(null);
+      setActionReason('');
+      setDurationPreset('indefinite');
+      setCustomUntil('');
+      router.refresh();
+    } finally {
+      setActionBusy(false);
+    }
+  };
+
+  return (
+    <div className="space-y-6">
+      <div className="liquid-card flex flex-col justify-between gap-4 p-6 sm:flex-row sm:items-end sm:p-8">
+        <div>
+          <p className="font-mono text-[11px] tracking-[0.18em] uppercase text-[var(--accent)]">
+            Student Management
+          </p>
+          <h1 className="mt-1.5 font-serif text-3xl font-medium text-[var(--text-primary)]">
+            Accounts, Moderation &amp; Directory
+          </h1>
+          <p className="mt-1.5 max-w-2xl text-xs leading-relaxed text-[var(--text-secondary)]">
+            Inspect registered engineering students, review uploads and public community threads,
+            and enforce account suspensions with mandatory audit reasons. Passwords and auth tokens
+            are never exposed.
+          </p>
+        </div>
+
+        <a
+          href={exportUrl}
+          className="inline-flex h-10 shrink-0 items-center gap-2 rounded-full border border-[var(--glass-stroke)] bg-[var(--glass-surface-strong)] px-4 text-xs font-semibold tracking-wider uppercase text-[var(--text-primary)] hover:border-[var(--accent)]"
+        >
+          <Download className="h-3.5 w-3.5 text-[var(--accent)]" aria-hidden="true" />
+          <span>Export Aggregate CSV</span>
+        </a>
+      </div>
+
+      {toast && (
+        <div className="rounded-2xl border border-[var(--accent-border)] bg-[var(--accent-soft)] px-4 py-3 text-xs font-medium text-[var(--text-primary)]">
+          {toast}
+        </div>
+      )}
+
+      {/* Search & Filters */}
+      <div className="liquid-panel grid grid-cols-1 gap-3 p-5 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="relative">
+          <Search
+            className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-[var(--text-muted)]"
+            aria-hidden="true"
+          />
+          <input
+            type="search"
+            value={q}
+            onChange={(e) => setQ(e.target.value)}
+            placeholder="Name, branch, enrollment..."
+            aria-label="Search students"
+            className="liquid-input h-10 pr-3 pl-10 text-xs"
+          />
+        </div>
+
+        <select
+          value={branchId}
+          aria-label="Filter branch"
+          onChange={(e) => setBranchId(e.target.value)}
+          className="liquid-input h-10 px-3 text-xs"
+        >
+          <option value="">All Branches</option>
+          {branches.map((b) => (
+            <option key={b.id} value={b.id}>
+              {b.name}
+            </option>
+          ))}
+        </select>
+
+        <select
+          value={semesterId}
+          aria-label="Filter semester"
+          onChange={(e) => setSemesterId(e.target.value)}
+          className="liquid-input h-10 px-3 text-xs"
+        >
+          <option value="">All Semesters</option>
+          {semesters.map((s) => (
+            <option key={s.id} value={String(s.id)}>
+              {s.label}
+            </option>
+          ))}
+        </select>
+
+        <select
+          value={statusFilter}
+          aria-label="Filter account status"
+          onChange={(e) =>
+            setStatusFilter(e.target.value as 'all' | 'active' | 'suspended' | 'unverified')
+          }
+          className="liquid-input h-10 px-3 text-xs"
+        >
+          <option value="all">All Statuses ({students.length})</option>
+          <option value="active">Active &amp; Verified</option>
+          <option value="suspended">Suspended</option>
+          <option value="unverified">Email Unverified</option>
+        </select>
+      </div>
+
+      {/* Table */}
+      <div className="liquid-card overflow-hidden">
+        <div className="flex items-center justify-between border-b border-[var(--glass-stroke)] px-6 py-4 text-xs text-[var(--text-secondary)]">
+          <span>
+            Showing <strong className="text-[var(--text-primary)]">{filtered.length}</strong>{' '}
+            accounts
+          </span>
+        </div>
+
+        {filtered.length > 0 ? (
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-xs">
+              <thead>
+                <tr className="border-b border-[var(--glass-stroke)] bg-[var(--glass-surface-subtle)] font-mono text-[10px] uppercase text-[var(--text-muted)]">
+                  <th className="px-5 py-3">Account</th>
+                  <th className="px-4 py-3">Academic Scope</th>
+                  <th className="px-4 py-3">Enrollment</th>
+                  <th className="px-4 py-3">Activity</th>
+                  <th className="px-4 py-3">Status</th>
+                  <th className="px-4 py-3">Joined</th>
+                  <th className="px-5 py-3 text-right">Actions</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[var(--glass-stroke)]">
+                {filtered.map((student) => (
+                  <tr key={student.id} className="hover:bg-[var(--glass-surface-subtle)]">
+                    <td className="px-5 py-3.5">
+                      <div className="flex items-center gap-3">
+                        <UserAvatar
+                          name={student.fullName}
+                          avatarUrl={student.avatarUrl}
+                          size="sm"
+                        />
+                        <div className="min-w-0">
+                          <p className="inline-flex max-w-full items-center gap-1.5 truncate font-semibold text-[var(--text-primary)]">
+                            <span className="truncate">{student.fullName}</span>
+                            <IdentityBadge
+                              isSuperAdmin={student.role === 'super_admin' && !student.isSuspended}
+                              size="xs"
+                            />
+                          </p>
+                          <p className="font-mono text-[10px] uppercase text-[var(--accent)]">
+                            {student.role.replace('_', ' ')}
+                          </p>
+                        </div>
+                      </div>
+                    </td>
+                    <td className="px-4 py-3.5 text-[var(--text-secondary)]">
+                      <p className="font-medium text-[var(--text-primary)]">{student.branchName}</p>
+                      <p className="text-[11px]">{student.semesterLabel}</p>
+                    </td>
+                    <td className="px-4 py-3.5 font-mono text-[11px] text-[var(--text-secondary)]">
+                      {student.enrollmentNumber ?? '—'}
+                    </td>
+                    <td className="px-4 py-3.5 font-mono text-[11px] text-[var(--text-secondary)]">
+                      <span>{student.approvedCount}/{student.uploadedCount} files</span>
+                      <span className="ml-2">· {student.discussionCount + student.replyCount} posts</span>
+                    </td>
+                    <td className="px-4 py-3.5">
+                      {student.isSuspended ? (
+                        <div className="space-y-1">
+                          <span className="inline-flex items-center gap-1 rounded-full border border-red-500/35 bg-red-500/12 px-2.5 py-0.5 font-mono text-[10px] text-red-700 dark:text-red-300">
+                            <Ban className="h-3 w-3" aria-hidden="true" />
+                            Suspended
+                          </span>
+                          <p className="font-mono text-[10px] text-[var(--text-muted)]">
+                            {student.suspendedUntil
+                              ? `Until ${formatDate(student.suspendedUntil)}`
+                              : 'Indefinite'}
+                          </p>
+                        </div>
+                      ) : student.emailVerified ? (
+                        <span className="inline-flex items-center gap-1 rounded-full border border-emerald-500/35 bg-emerald-500/12 px-2.5 py-0.5 font-mono text-[10px] text-emerald-700 dark:text-emerald-300">
+                          <CheckCircle2 className="h-3 w-3" aria-hidden="true" />
+                          Verified
+                        </span>
+                      ) : (
+                        <span className="inline-flex items-center gap-1 rounded-full border border-amber-500/35 bg-amber-500/12 px-2.5 py-0.5 font-mono text-[10px] text-amber-700 dark:text-amber-300">
+                          <ShieldAlert className="h-3 w-3" aria-hidden="true" />
+                          Pending Email
+                        </span>
+                      )}
+                    </td>
+                    <td className="px-4 py-3.5 font-mono text-[11px] text-[var(--text-muted)]">
+                      {formatDate(student.createdAt)}
+                    </td>
+                    <td className="px-5 py-3.5 text-right">
+                      <div className="inline-flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => void openDetail(student.id)}
+                          className="inline-flex h-8 items-center gap-1 rounded-full border border-[var(--glass-stroke)] bg-[var(--glass-surface-strong)] px-3 text-[11px] font-medium text-[var(--text-primary)] hover:border-[var(--accent)]"
+                        >
+                          <Eye className="h-3 w-3" aria-hidden="true" />
+                          <span>Inspect</span>
+                        </button>
+                        {student.role !== 'super_admin' && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setConfirmTarget(student);
+                              setActionType(student.isSuspended ? 'restore' : 'suspend');
+                              setActionReason('');
+                              setDurationPreset('indefinite');
+                              setCustomUntil('');
+                            }}
+                            className={cn(
+                              'inline-flex h-8 items-center gap-1 rounded-full border px-3 text-[11px] font-medium',
+                              student.isSuspended
+                                ? 'border-emerald-500/35 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'
+                                : 'border-red-500/30 bg-red-500/10 text-red-600 dark:text-red-400',
+                            )}
+                          >
+                            {student.isSuspended ? (
+                              <>
+                                <RotateCcw className="h-3 w-3" aria-hidden="true" />
+                                <span>Restore</span>
+                              </>
+                            ) : (
+                              <>
+                                <Ban className="h-3 w-3" aria-hidden="true" />
+                                <span>Suspend</span>
+                              </>
+                            )}
+                          </button>
+                        )}
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        ) : (
+          <div className="p-10 text-center text-xs text-[var(--text-secondary)]">
+            No matching student records found.
+          </div>
+        )}
+      </div>
+
+      {/* Inspect Student Modal */}
+      <AnimatePresence>
+        {detailOpen && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+            <motion.div
+              aria-hidden="true"
+              initial={prefersReduced ? { opacity: 1 } : { opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={prefersReduced ? { opacity: 0 } : { opacity: 0 }}
+              onClick={() => setDetailOpen(false)}
+              className="fixed inset-0 bg-slate-950/40 backdrop-blur-sm"
+            />
+            <motion.div
+              role="dialog"
+              aria-modal="true"
+              aria-label="Student inspection panel"
+              initial={prefersReduced ? { opacity: 1 } : { opacity: 0, scale: 0.96 }}
+              animate={{ opacity: 1, scale: 1 }}
+              exit={prefersReduced ? { opacity: 0 } : { opacity: 0, scale: 0.96 }}
+              className="liquid-panel-strong relative z-10 max-h-[88vh] w-full max-w-3xl overflow-y-auto p-6 sm:p-8"
+            >
+              <div className="flex items-start justify-between gap-4 border-b border-[var(--glass-stroke)] pb-4">
+                <h2 className="font-serif text-2xl font-medium text-[var(--text-primary)]">
+                  Student Inspection &amp; Activity History
+                </h2>
+                <button
+                  type="button"
+                  onClick={() => setDetailOpen(false)}
+                  aria-label="Close inspection panel"
+                  className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-[var(--glass-stroke)] text-[var(--text-secondary)]"
+                >
+                  <X className="h-4 w-4" aria-hidden="true" />
+                </button>
+              </div>
+
+              {detailLoading ? (
+                <div className="flex items-center justify-center py-12 text-xs text-[var(--text-secondary)]">
+                  <Loader2 className="mr-2 h-4 w-4 animate-spin text-[var(--accent)]" />
+                  Loading student record...
+                </div>
+              ) : selectedDetail ? (
+                <div className="mt-5 space-y-6 text-xs">
+                  <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-[var(--glass-stroke)] bg-[var(--glass-surface-subtle)] p-4">
+                    <div className="flex items-center gap-3.5">
+                      <UserAvatar
+                        name={selectedDetail.student.fullName}
+                        avatarUrl={selectedDetail.student.avatarUrl}
+                        size="lg"
+                      />
+                      <div>
+                        <p className="inline-flex items-center gap-1.5 font-serif text-xl font-medium text-[var(--text-primary)]">
+                          <span>{selectedDetail.student.fullName}</span>
+                          <IdentityBadge
+                            isSuperAdmin={
+                              selectedDetail.student.role === 'super_admin' &&
+                              !selectedDetail.student.isSuspended
+                            }
+                            size="sm"
+                            showLabel
+                          />
+                        </p>
+                        <p className="text-[var(--text-secondary)]">
+                          {selectedDetail.student.collegeShortName} ·{' '}
+                          {selectedDetail.student.branchName} ·{' '}
+                          {selectedDetail.student.semesterLabel}
+                        </p>
+                        {selectedDetail.email && (
+                          <p className="mt-0.5 font-mono text-[11px] text-[var(--text-muted)]">
+                            {selectedDetail.email}
+                          </p>
+                        )}
+                      </div>
+                    </div>
+                    <Link
+                      href={`/contributors/${selectedDetail.student.id}`}
+                      className="text-xs font-semibold text-[var(--accent)] hover:underline"
+                    >
+                      Public Contributor Page →
+                    </Link>
+                  </div>
+
+                  {selectedDetail.student.isSuspended && (
+                    <div className="space-y-1 rounded-2xl border border-red-500/35 bg-red-500/10 p-3.5 text-red-700 dark:text-red-300">
+                      <p>
+                        <strong>Suspended Reason:</strong>{' '}
+                        {selectedDetail.student.suspensionReason || 'Suspended by administration'}
+                      </p>
+                      <p className="inline-flex items-center gap-1.5 font-mono text-[11px]">
+                        <Clock className="h-3.5 w-3.5" aria-hidden="true" />
+                        <span>
+                          <strong>Duration / Expiry:</strong>{' '}
+                          {selectedDetail.student.suspendedUntil
+                            ? formatDateTime(selectedDetail.student.suspendedUntil)
+                            : 'Indefinite (manual admin restore required)'}
+                        </span>
+                      </p>
+                    </div>
+                  )}
+
+                  <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+                    <div className="rounded-2xl border border-[var(--glass-stroke)] p-4">
+                      <h3 className="mb-3 flex items-center gap-1.5 font-semibold text-[var(--text-primary)]">
+                        <BookOpen className="h-3.5 w-3.5 text-[var(--accent)]" aria-hidden="true" />
+                        <span>Uploaded Resources ({selectedDetail.resources.length})</span>
+                      </h3>
+                      {selectedDetail.resources.length > 0 ? (
+                        <ul className="space-y-2">
+                          {selectedDetail.resources.slice(0, 8).map((r) => (
+                            <li key={r.id} className="flex items-center justify-between gap-2">
+                              <Link
+                                href={`/resources/${r.id}`}
+                                className="truncate text-[var(--text-primary)] hover:text-[var(--accent)]"
+                              >
+                                {r.title}
+                              </Link>
+                              <span className="shrink-0 font-mono text-[10px] uppercase text-[var(--text-muted)]">
+                                {r.status}
+                              </span>
+                            </li>
+                          ))}
+                        </ul>
+                      ) : (
+                        <p className="text-[var(--text-muted)]">No uploaded resources yet.</p>
+                      )}
+                    </div>
+
+                    <div className="rounded-2xl border border-[var(--glass-stroke)] p-4">
+                      <h3 className="mb-3 flex items-center gap-1.5 font-semibold text-[var(--text-primary)]">
+                        <MessageSquare className="h-3.5 w-3.5 text-[var(--accent)]" aria-hidden="true" />
+                        <span>Public Discussions ({selectedDetail.discussions.length})</span>
+                      </h3>
+                      {selectedDetail.discussions.length > 0 ? (
+                        <ul className="space-y-2">
+                          {selectedDetail.discussions.slice(0, 8).map((d) => (
+                            <li key={d.id} className="flex items-center justify-between gap-2">
+                              <Link
+                                href={`/community/${d.id}`}
+                                className="truncate text-[var(--text-primary)] hover:text-[var(--accent)]"
+                              >
+                                {d.title}
+                              </Link>
+                              <span className="shrink-0 font-mono text-[10px] text-[var(--text-muted)]">
+                                {d.replyCount} replies
+                              </span>
+                            </li>
+                          ))}
+                        </ul>
+                      ) : (
+                        <p className="text-[var(--text-muted)]">No public community threads yet.</p>
+                      )}
+                    </div>
+                  </div>
+
+                  <div className="rounded-2xl border border-[var(--glass-stroke)] p-4">
+                    <h3 className="mb-2.5 font-semibold text-[var(--text-primary)]">
+                      Moderation Audit Trail ({selectedDetail.moderationHistory.length})
+                    </h3>
+                    {selectedDetail.moderationHistory.length > 0 ? (
+                      <ul className="space-y-2">
+                        {selectedDetail.moderationHistory.map((log) => (
+                          <li
+                            key={log.id}
+                            className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--glass-stroke)] pb-2 last:border-b-0"
+                          >
+                            <div>
+                              <span className="font-mono font-semibold text-[var(--accent)]">
+                                {log.action}
+                              </span>
+                              {log.reason && (
+                                <span className="ml-2 text-[var(--text-secondary)]">
+                                  — {log.reason}
+                                </span>
+                              )}
+                            </div>
+                            <span className="font-mono text-[10px] text-[var(--text-muted)]">
+                              {formatDate(log.createdAt)} by {log.actorName}
+                            </span>
+                          </li>
+                        ))}
+                      </ul>
+                    ) : (
+                      <p className="text-[var(--text-muted)]">No moderation history recorded.</p>
+                    )}
+                  </div>
+                </div>
+              ) : (
+                <p className="py-8 text-center text-xs text-[var(--text-secondary)]">
+                  Unable to load student details.
+                </p>
+              )}
+            </motion.div>
+          </div>
+        )}
+      </AnimatePresence>
+
+      <AdminConfirmModal
+        open={Boolean(confirmTarget)}
+        title={actionType === 'suspend' ? 'Suspend Student Account?' : 'Restore Student Account?'}
+        description={
+          actionType === 'suspend'
+            ? `Suspending ${confirmTarget?.fullName} immediately revokes platform posting and dashboard access until the scheduled expiry or manual restore.`
+            : `Restoring ${confirmTarget?.fullName} re-enables full branch dashboard access.`
+        }
+        confirmLabel={actionType === 'suspend' ? 'Confirm Suspension' : 'Confirm Restore'}
+        destructive={actionType === 'suspend'}
+        busy={actionBusy}
+        reasonRequired
+        reasonValue={actionReason}
+        onReasonChange={setActionReason}
+        errorMessage={modalError}
+        extraContent={
+          actionType === 'suspend' ? (
+            <div className="space-y-2.5 rounded-xl border border-[var(--glass-stroke)] bg-[var(--glass-surface-subtle)] p-3 text-xs">
+              <label className="block font-mono text-[10px] font-semibold uppercase tracking-wider text-[var(--accent)]">
+                Suspension Duration
+              </label>
+              <select
+                value={durationPreset}
+                aria-label="Suspension duration preset"
+                onChange={(e) =>
+                  setDurationPreset(e.target.value as SuspensionDurationPreset)
+                }
+                className="liquid-input px-3 py-2 text-xs"
+              >
+                <option value="indefinite">Indefinite (Manual Restore Required)</option>
+                <option value="24h">24 Hours (Auto-Expires)</option>
+                <option value="7d">7 Days (Auto-Expires)</option>
+                <option value="30d">30 Days (Auto-Expires)</option>
+                <option value="custom">Custom Expiry Date &amp; Time</option>
+              </select>
+
+              {durationPreset === 'custom' && (
+                <div>
+                  <label className="mb-1 block text-[11px] font-medium text-[var(--text-primary)]">
+                    Suspend Until *
+                  </label>
+                  <input
+                    type="datetime-local"
+                    value={customUntil}
+                    onChange={(e) => setCustomUntil(e.target.value)}
+                    className="liquid-input px-3 py-2 text-xs"
+                  />
+                </div>
+              )}
+            </div>
+          ) : null
+        }
+        onCancel={() => {
+          if (!actionBusy) {
+            setConfirmTarget(null);
+            setModalError(null);
+            setDurationPreset('indefinite');
+            setCustomUntil('');
+          }
+        }}
+        onConfirm={() => void executeModeration()}
+      />
+    </div>
+  );
+}
