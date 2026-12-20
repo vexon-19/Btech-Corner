@@ -19,7 +19,7 @@ export function HeroBrandTypography() {
       <div
         aria-hidden="true"
         style={{ backgroundImage: 'var(--hero-brand-glow)' }}
-        className="pointer-events-none absolute top-1/2 left-1/2 -z-10 h-[270px] w-[270px] -translate-x-1/2 -translate-y-1/2 rounded-full blur-2xl sm:h-[340px] sm:w-[340px] lg:h-[380px] lg:w-[380px]"
+        className="pointer-events-none absolute top-1/2 left-1/2 -z-10 h-[240px] w-[240px] max-w-[85vw] -translate-x-1/2 -translate-y-1/2 rounded-full blur-2xl sm:h-[340px] sm:w-[340px] lg:h-[380px] lg:w-[380px]"
       />
 
       {/* Top BC Logo Mark — original navy + violet in Light Mode, theme-compatible variant in Dark Mode */}
@@ -69,8 +69,8 @@ export function HeroBrandTypography() {
           textShadow: 'var(--hero-brand-primary-shadow)',
         }}
         className={cn(
-          'block whitespace-nowrap font-display font-light uppercase leading-[0.98] tracking-[0.26em] pl-[0.26em]',
-          'text-[clamp(2.25rem,8.8vw,3.9rem)] lg:text-[clamp(2.85rem,4.35vw,4.4rem)]',
+          'block whitespace-nowrap font-display font-light uppercase leading-[0.98] tracking-[0.18em] pl-[0.18em] sm:tracking-[0.26em] sm:pl-[0.26em]',
+          'text-[clamp(1.95rem,9.2vw,3.9rem)] lg:text-[clamp(2.85rem,4.35vw,4.4rem)]',
         )}
       >
         BTECH
@@ -90,8 +90,8 @@ export function HeroBrandTypography() {
           textShadow: 'var(--hero-brand-accent-shadow)',
         }}
         className={cn(
-          'mt-2 sm:mt-2.5 block whitespace-nowrap font-display font-light uppercase leading-none tracking-[0.52em] pl-[0.52em]',
-          'text-[clamp(0.95rem,3.6vw,1.5rem)] lg:text-[clamp(1.12rem,1.65vw,1.72rem)]',
+          'mt-2 sm:mt-2.5 block whitespace-nowrap font-display font-light uppercase leading-none tracking-[0.34em] pl-[0.34em] sm:tracking-[0.52em] sm:pl-[0.52em]',
+          'text-[clamp(0.88rem,3.6vw,1.5rem)] lg:text-[clamp(1.12rem,1.65vw,1.72rem)]',
         )}
       >
         CORNER

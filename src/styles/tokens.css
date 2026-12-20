@@ -70,32 +70,53 @@
   --hero-brand-accent-shadow: 0 4px 16px rgba(112, 69, 222, 0.12);
   --hero-brand-logo-filter: none;
 
-  /* SHREE AI Matte Transparent Frosted Glass Tokens (Light — soft white/lavender) */
-  --shree-window-bg: rgba(248, 246, 255, 0.58);
-  --shree-window-border: rgba(112, 69, 222, 0.16);
-  --shree-window-shadow: 0 20px 50px -20px rgba(16, 27, 53, 0.16), 0 4px 16px -6px rgba(112, 69, 222, 0.08);
-  --shree-window-fallback: #F4F2FC;
-  --shree-header-bg: rgba(250, 248, 255, 0.34);
-  --shree-divider: rgba(112, 69, 222, 0.12);
-  --shree-control-bg: rgba(255, 255, 255, 0.44);
-  --shree-control-hover: rgba(112, 69, 222, 0.09);
-  --shree-assistant-bubble-bg: rgba(255, 255, 255, 0.62);
-  --shree-assistant-bubble-border: rgba(16, 27, 53, 0.08);
+  /* SHREE AI Solid High-Contrast Tokens (Light — 100% opaque, zero bleed-through) */
+  --shree-window-bg: #FFFFFF;
+  --shree-body-bg: #F8F7FC;
+  --shree-window-border: #D8D0F0;
+  --shree-window-shadow:
+    0 24px 56px -14px rgba(16, 27, 53, 0.24),
+    0 4px 16px -4px rgba(94, 70, 200, 0.14);
+  --shree-window-fallback: #FFFFFF;
+  --shree-header-bg: #FFFFFF;
+  --shree-divider: #E4DFF3;
+  --shree-control-bg: #F3F0FC;
+  --shree-control-border: #D6CCF4;
+  --shree-control-hover: #E7E0FA;
+  --shree-assistant-bubble-bg: #FFFFFF;
+  --shree-assistant-bubble-border: #DFD8F3;
   --shree-assistant-bubble-text: #101B35;
-  --shree-user-bubble-bg: rgba(124, 92, 232, 0.14);
-  --shree-user-bubble-border: rgba(112, 69, 222, 0.24);
-  --shree-user-bubble-text: #1B1740;
-  --shree-chip-bg: rgba(255, 255, 255, 0.48);
-  --shree-chip-hover: rgba(124, 92, 232, 0.11);
-  --shree-input-bar-bg: rgba(248, 246, 255, 0.32);
-  --shree-input-shell-bg: rgba(255, 255, 255, 0.54);
-  --shree-input-shell-border: rgba(112, 69, 222, 0.16);
+  --shree-user-bubble-bg: #5E46C8;
+  --shree-user-bubble-border: #4B35B0;
+  --shree-user-bubble-text: #FFFFFF;
+  --shree-chip-bg: #FFFFFF;
+  --shree-chip-border: #D6CCF4;
+  --shree-chip-hover: #EFEAFF;
+  --shree-input-bar-bg: #FFFFFF;
+  --shree-input-shell-bg: #F6F4FC;
+  --shree-input-shell-border: #CEC5EC;
   --shree-send-bg: #5E46C8;
-  --shree-send-hover: #4E37B5;
+  --shree-send-hover: #4B35B0;
   --shree-send-fg: #FFFFFF;
-  --shree-launcher-bg: rgba(250, 248, 255, 0.66);
-  --shree-launcher-border: rgba(112, 69, 222, 0.24);
-  --shree-launcher-shadow: 0 12px 30px -10px rgba(16, 27, 53, 0.18), 0 2px 10px -4px rgba(112, 69, 222, 0.12);
+  --shree-accent-soft-bg: #EFEAFF;
+  --shree-accent-text: #4C33B8;
+  --shree-text-primary: #101B35;
+  --shree-text-secondary: #475569;
+  --shree-text-muted: #64748B;
+  --shree-warn-bg: #FFFBEB;
+  --shree-warn-border: #FCD34D;
+  --shree-warn-text: #92400E;
+  --shree-error-bg: #FEF2F2;
+  --shree-error-border: #FCA5A5;
+  --shree-error-text: #991B1B;
+  --shree-success-bg: #ECFDF5;
+  --shree-success-border: #6EE7B7;
+  --shree-success-text: #065F46;
+  --shree-launcher-bg: #FFFFFF;
+  --shree-launcher-border: #C9BEF0;
+  --shree-launcher-shadow:
+    0 14px 32px -8px rgba(16, 27, 53, 0.24),
+    0 4px 12px -2px rgba(94, 70, 200, 0.22);
 }
 
 [data-theme='dark'] {
@@ -167,32 +188,53 @@
   --hero-brand-accent-shadow: 0 4px 18px rgba(168, 138, 255, 0.22);
   --hero-brand-logo-filter: none;
 
-  /* SHREE AI Matte Transparent Frosted Glass Tokens (Dark — deep navy) */
-  --shree-window-bg: rgba(11, 18, 40, 0.58);
-  --shree-window-border: rgba(191, 219, 254, 0.14);
-  --shree-window-shadow: 0 24px 56px -18px rgba(0, 0, 0, 0.68), 0 4px 20px -8px rgba(15, 23, 42, 0.45);
-  --shree-window-fallback: #0E1730;
-  --shree-header-bg: rgba(15, 24, 52, 0.36);
-  --shree-divider: rgba(191, 219, 254, 0.11);
-  --shree-control-bg: rgba(255, 255, 255, 0.05);
-  --shree-control-hover: rgba(167, 139, 250, 0.15);
-  --shree-assistant-bubble-bg: rgba(17, 29, 60, 0.62);
-  --shree-assistant-bubble-border: rgba(191, 219, 254, 0.12);
-  --shree-assistant-bubble-text: #F2F5FC;
-  --shree-user-bubble-bg: rgba(139, 92, 246, 0.22);
-  --shree-user-bubble-border: rgba(167, 139, 250, 0.30);
-  --shree-user-bubble-text: #F5F3FF;
-  --shree-chip-bg: rgba(20, 32, 66, 0.44);
-  --shree-chip-hover: rgba(139, 92, 246, 0.16);
-  --shree-input-bar-bg: rgba(10, 17, 38, 0.36);
-  --shree-input-shell-bg: rgba(17, 28, 56, 0.56);
-  --shree-input-shell-border: rgba(191, 219, 254, 0.14);
+  /* SHREE AI Solid High-Contrast Tokens (Dark — 100% opaque, zero bleed-through) */
+  --shree-window-bg: #0F1424;
+  --shree-body-bg: #0B101D;
+  --shree-window-border: #2C3554;
+  --shree-window-shadow:
+    0 28px 64px -12px rgba(0, 0, 0, 0.82),
+    0 0 0 1px rgba(139, 92, 246, 0.22);
+  --shree-window-fallback: #0F1424;
+  --shree-header-bg: #131A2E;
+  --shree-divider: #28314E;
+  --shree-control-bg: #1C2540;
+  --shree-control-border: #374267;
+  --shree-control-hover: #2A2352;
+  --shree-assistant-bubble-bg: #171F36;
+  --shree-assistant-bubble-border: #2E395C;
+  --shree-assistant-bubble-text: #F1F5F9;
+  --shree-user-bubble-bg: #6D54DB;
+  --shree-user-bubble-border: #8A74EC;
+  --shree-user-bubble-text: #FFFFFF;
+  --shree-chip-bg: #161E34;
+  --shree-chip-border: #313B5E;
+  --shree-chip-hover: #282150;
+  --shree-input-bar-bg: #131A2E;
+  --shree-input-shell-bg: #0B101D;
+  --shree-input-shell-border: #374267;
   --shree-send-bg: #7861DF;
-  --shree-send-hover: #8A75EA;
+  --shree-send-hover: #8B75EB;
   --shree-send-fg: #FFFFFF;
-  --shree-launcher-bg: rgba(13, 21, 46, 0.66);
-  --shree-launcher-border: rgba(167, 139, 250, 0.28);
-  --shree-launcher-shadow: 0 14px 32px -12px rgba(0, 0, 0, 0.72), 0 2px 10px -4px rgba(15, 23, 42, 0.5);
+  --shree-accent-soft-bg: #241D49;
+  --shree-accent-text: #C4B5FD;
+  --shree-text-primary: #F1F5F9;
+  --shree-text-secondary: #CBD5E1;
+  --shree-text-muted: #94A3B8;
+  --shree-warn-bg: #2B1F0B;
+  --shree-warn-border: #92400E;
+  --shree-warn-text: #FDE68A;
+  --shree-error-bg: #2E1216;
+  --shree-error-border: #991B1B;
+  --shree-error-text: #FECACA;
+  --shree-success-bg: #0B2A20;
+  --shree-success-border: #047857;
+  --shree-success-text: #6EE7B7;
+  --shree-launcher-bg: #131A2E;
+  --shree-launcher-border: #433D70;
+  --shree-launcher-shadow:
+    0 16px 36px -10px rgba(0, 0, 0, 0.80),
+    0 4px 16px -4px rgba(124, 92, 232, 0.32);
 }
 
 /* Accent Variants: Light Mode */

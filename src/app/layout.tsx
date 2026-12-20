@@ -1,4 +1,4 @@
-import type { Metadata } from 'next';
+import type { Metadata, Viewport } from 'next';
 import { DM_Sans, JetBrains_Mono, Josefin_Sans, Lora } from 'next/font/google';
 import './globals.css';
 import { SITE_CONFIG } from '@/config/site';
@@ -44,6 +44,13 @@ const resolvedSiteUrl = (() => {
     return new URL('https://btechcorner.in');
   }
 })();
+
+export const viewport: Viewport = {
+  width: 'device-width',
+  initialScale: 1,
+  viewportFit: 'cover',
+  interactiveWidget: 'resizes-content',
+};
 
 export const metadata: Metadata = {
   metadataBase: resolvedSiteUrl,

@@ -57,7 +57,7 @@ export function VerifiedRepBadge({
       {open && (
         <span
           role="tooltip"
-          className="pointer-events-none absolute bottom-full left-1/2 z-50 mb-1.5 -translate-x-1/2 whitespace-nowrap rounded-lg border border-blue-500/35 bg-slate-950/92 px-2.5 py-1 font-sans text-[10px] font-medium text-white shadow-lg"
+          className="pointer-events-none absolute bottom-full left-1/2 z-50 mb-1.5 max-w-[calc(100vw-2rem)] -translate-x-1/2 whitespace-normal rounded-lg border border-blue-500/35 bg-slate-950/92 px-2.5 py-1 text-center font-sans text-[10px] font-medium text-white shadow-lg sm:whitespace-nowrap"
         >
           Verified College Representative
         </span>

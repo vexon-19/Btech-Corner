@@ -347,32 +347,32 @@ export function AllIndiaCommunityFeed({
       {/* Feed Switcher + Search + Compose Bar */}
       <div className="liquid-card space-y-4 p-4 sm:p-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="inline-flex rounded-full border border-[var(--glass-stroke)] bg-[var(--glass-surface-subtle)] p-1">
+          <div className="flex w-full rounded-full border border-[var(--glass-stroke)] bg-[var(--glass-surface-subtle)] p-1 sm:inline-flex sm:w-auto">
             <button
               type="button"
               onClick={() => handleScopeSwitch('college')}
               className={cn(
-                'inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-xs font-semibold transition',
+                'inline-flex flex-1 items-center justify-center gap-1.5 rounded-full px-3 py-2 text-xs font-semibold transition sm:flex-none sm:px-4',
                 scope === 'college'
                   ? 'bg-gradient-to-r from-[var(--accent)] to-[var(--accent-secondary)] text-[var(--accent-foreground)] shadow-sm'
                   : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]',
               )}
             >
-              <Building2 className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>My College Feed</span>
+              <Building2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+              <span className="truncate">My College Feed</span>
             </button>
             <button
               type="button"
               onClick={() => handleScopeSwitch('india')}
               className={cn(
-                'inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-xs font-semibold transition',
+                'inline-flex flex-1 items-center justify-center gap-1.5 rounded-full px-3 py-2 text-xs font-semibold transition sm:flex-none sm:px-4',
                 scope === 'india'
                   ? 'bg-gradient-to-r from-[var(--accent)] to-[var(--accent-secondary)] text-[var(--accent-foreground)] shadow-sm'
                   : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]',
               )}
             >
-              <Globe2 className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>India Feed</span>
+              <Globe2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+              <span className="truncate">India Feed</span>
             </button>
           </div>
 

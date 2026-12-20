@@ -93,7 +93,7 @@ export function SuperAdminBadge({
       {open && (
         <span
           role="tooltip"
-          className="pointer-events-none absolute bottom-full left-1/2 z-50 mb-1.5 -translate-x-1/2 whitespace-nowrap rounded-lg border border-amber-400/50 bg-gradient-to-r from-stone-950 via-red-950 to-stone-950 px-2.5 py-1 font-sans text-[10px] font-semibold text-amber-100 shadow-lg"
+          className="pointer-events-none absolute bottom-full left-1/2 z-50 mb-1.5 max-w-[calc(100vw-2rem)] -translate-x-1/2 whitespace-normal rounded-lg border border-amber-400/50 bg-gradient-to-r from-stone-950 via-red-950 to-stone-950 px-2.5 py-1 text-center font-sans text-[10px] font-semibold text-amber-100 shadow-lg sm:whitespace-nowrap"
         >
           Verified Super Admin
         </span>

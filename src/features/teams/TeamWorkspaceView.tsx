@@ -588,7 +588,7 @@ export function TeamWorkspaceView({
         </div>
 
         {/* Navigation Strip */}
-        <div className="flex flex-wrap gap-2 border-t border-[var(--glass-stroke)] pt-4">
+        <div className="flex flex-nowrap gap-2 overflow-x-auto border-t border-[var(--glass-stroke)] pt-4 pb-1 sm:flex-wrap sm:overflow-visible sm:pb-0">
           {visibleTabs.map((tab) => {
             const Icon = tab.icon;
             const active = activeTab === tab.id;
@@ -598,7 +598,7 @@ export function TeamWorkspaceView({
                 type="button"
                 onClick={() => setActiveTab(tab.id)}
                 className={cn(
-                  'inline-flex items-center gap-1.5 rounded-full border px-3.5 py-2 text-xs font-semibold transition-all',
+                  'inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border px-3.5 py-2 text-xs font-semibold transition-all',
                   active
                     ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent)]'
                     : 'border-[var(--glass-stroke)] bg-[var(--glass-surface-strong)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]',

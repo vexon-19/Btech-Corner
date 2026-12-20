@@ -46,7 +46,7 @@ export function ThemeCustomizer() {
         aria-expanded={open}
         aria-haspopup="dialog"
         aria-label="Customize appearance theme and accent color"
-        className="h-9 px-3"
+        className="h-9 px-2.5 sm:px-3"
       >
         <ModeIcon className="h-3.5 w-3.5 text-[var(--accent)]" aria-hidden="true" />
         <span className="hidden sm:inline">Theme</span>
@@ -66,7 +66,7 @@ export function ThemeCustomizer() {
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={prefersReduced ? { opacity: 0 } : { opacity: 0, y: 6, scale: 0.95 }}
             transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
-            className="liquid-glass-strong origin-top-right absolute right-0 top-12 z-50 w-72 rounded-2xl border-[var(--glass-stroke-accent)] p-5 shadow-[var(--glass-highlight),var(--glass-shadow-hover)] sm:w-80"
+            className="liquid-glass-strong fixed inset-x-3 top-[max(4.75rem,calc(env(safe-area-inset-top)+4.25rem))] z-50 max-h-[calc(100dvh-6rem)] origin-top overflow-y-auto rounded-2xl border-[var(--glass-stroke-accent)] p-4 shadow-[var(--glass-highlight),var(--glass-shadow-hover)] sm:absolute sm:inset-x-auto sm:top-12 sm:right-0 sm:w-80 sm:origin-top-right sm:p-5"
           >
             <div className="mb-4 flex items-center justify-between border-b border-[var(--border-default)] pb-3">
               <div className="flex items-center gap-2">

@@ -104,8 +104,8 @@ function ConfirmBookmarkActionButton({
         className={cn(
           'inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)] motion-reduce:transition-none',
           status === 'saved'
-            ? 'border-emerald-500/40 bg-emerald-500/12 text-emerald-700 dark:text-emerald-300'
-            : 'border-[var(--accent-border)] bg-[var(--accent-soft)] text-[var(--accent)] hover:bg-[var(--shree-chip-hover)]',
+            ? 'border-[var(--shree-success-border)] bg-[var(--shree-success-bg)] text-[var(--shree-success-text)]'
+            : 'border-[var(--shree-chip-border)] bg-[var(--shree-accent-soft-bg)] text-[var(--shree-accent-text)] hover:bg-[var(--shree-control-hover)]',
         )}
       >
         {status === 'saved' ? (
@@ -147,10 +147,10 @@ function SuggestedActionsBar({
             key={act.id}
             href={act.href}
             onClick={() => onNavigate?.()}
-            className="inline-flex items-center gap-1 rounded-full border border-[var(--shree-divider)] bg-[var(--shree-control-bg)] px-2.5 py-1 text-[11px] font-medium text-[var(--text-primary)] transition-colors hover:border-[var(--accent-border)] hover:bg-[var(--shree-chip-hover)] hover:text-[var(--accent)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)] motion-reduce:transition-none"
+            className="inline-flex items-center gap-1 rounded-full border border-[var(--shree-control-border)] bg-[var(--shree-control-bg)] px-2.5 py-1 text-[11px] font-medium text-[var(--shree-text-primary)] transition-colors hover:border-[var(--shree-send-bg)] hover:bg-[var(--shree-chip-hover)] hover:text-[var(--shree-accent-text)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--shree-send-bg)] motion-reduce:transition-none"
           >
             <span>{act.label}</span>
-            <ArrowUpRight className="h-3 w-3 shrink-0 text-[var(--accent)]" aria-hidden="true" />
+            <ArrowUpRight className="h-3 w-3 shrink-0 text-[var(--shree-accent-text)]" aria-hidden="true" />
           </Link>
         ) : (
           <ConfirmBookmarkActionButton key={act.id} action={act} />
@@ -165,7 +165,7 @@ function ResourceMatchesList({ resources }: { resources: ShreeResourceMatch[] })
 
   return (
     <div className="mt-3 space-y-2 border-t border-[var(--shree-divider)] pt-2.5">
-      <p className="flex items-center gap-1.5 font-mono text-[10px] font-semibold uppercase tracking-wider text-[var(--accent)]">
+      <p className="flex items-center gap-1.5 font-mono text-[10px] font-semibold uppercase tracking-wider text-[var(--shree-accent-text)]">
         <BookOpen className="h-3 w-3" aria-hidden="true" />
         <span>Verified BTech Corner Resources</span>
       </p>
@@ -174,17 +174,17 @@ function ResourceMatchesList({ resources }: { resources: ShreeResourceMatch[] })
           <Link
             key={res.id}
             href={`/resources/${encodeURIComponent(res.id)}`}
-            className="group flex items-center justify-between gap-2 rounded-xl border border-[var(--shree-divider)] bg-[var(--shree-control-bg)] px-3 py-2 text-xs transition-colors hover:border-[var(--accent-border)] hover:bg-[var(--shree-chip-hover)] motion-reduce:transition-none"
+            className="group flex items-center justify-between gap-2 rounded-xl border border-[var(--shree-chip-border)] bg-[var(--shree-body-bg)] px-3 py-2 text-xs transition-colors hover:border-[var(--shree-send-bg)] hover:bg-[var(--shree-chip-hover)] motion-reduce:transition-none"
           >
             <div className="min-w-0 flex-1">
-              <p className="truncate font-semibold text-[var(--text-primary)] group-hover:text-[var(--accent)]">
+              <p className="truncate font-semibold text-[var(--shree-text-primary)] group-hover:text-[var(--shree-accent-text)]">
                 {res.title}
               </p>
-              <p className="truncate text-[10px] text-[var(--text-muted)]">
+              <p className="truncate text-[10px] text-[var(--shree-text-muted)]">
                 {res.categoryName} · {res.subjectName} · {res.branchShortName} · {res.semesterLabel}
               </p>
             </div>
-            <div className="flex shrink-0 items-center gap-2 text-[10px] text-[var(--text-secondary)]">
+            <div className="flex shrink-0 items-center gap-2 text-[10px] text-[var(--shree-text-secondary)]">
               <span className="inline-flex items-center gap-0.5">
                 <Download className="h-2.5 w-2.5" aria-hidden="true" />
                 {res.downloadCount}
@@ -193,7 +193,7 @@ function ResourceMatchesList({ resources }: { resources: ShreeResourceMatch[] })
                 <ThumbsUp className="h-2.5 w-2.5" aria-hidden="true" />
                 {res.helpfulCount}
               </span>
-              <ArrowUpRight className="h-3.5 w-3.5 text-[var(--accent)]" aria-hidden="true" />
+              <ArrowUpRight className="h-3.5 w-3.5 text-[var(--shree-accent-text)]" aria-hidden="true" />
             </div>
           </Link>
         ))}
@@ -511,22 +511,22 @@ export function ShreeChatPanel({
       className={cn(
         'shree-matte-window flex min-h-0 flex-col overflow-hidden rounded-2xl',
         mode === 'studio'
-          ? 'h-[calc(100dvh-10rem)] min-h-[480px] max-h-[820px] w-full sm:h-[calc(100dvh-12rem)] sm:min-h-[540px]'
+          ? 'h-[min(640px,calc(100dvh-8.5rem))] min-h-[420px] max-h-[820px] w-full sm:h-[calc(100dvh-12rem)] sm:min-h-[540px]'
           : 'h-full w-full',
         className,
       )}
     >
       {/* Header Bar — strict CSS Grid prevents brand vs action button collision at any width */}
-      <div className="shree-matte-header grid shrink-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-2 px-3.5 py-2.5 sm:px-4 sm:py-3">
-        <div className="flex min-w-0 items-center gap-2">
+      <div className="shree-matte-header grid shrink-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-1.5 px-2.5 py-2.5 sm:gap-2 sm:px-4 sm:py-3">
+        <div className="flex min-w-0 items-center gap-1.5 sm:gap-2">
           <ShreeBrandLogo size="sm" className="shrink-0" />
-          <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-[var(--shree-divider)] bg-[var(--shree-control-bg)] px-2 py-0.5 text-[10px] font-medium text-[var(--text-secondary)]">
+          <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-[var(--shree-control-border)] bg-[var(--shree-control-bg)] px-2.5 py-0.5 text-[10px] font-medium text-[var(--shree-text-secondary)]">
             <span className={cn('h-1.5 w-1.5 rounded-full', statusDotClass)} aria-hidden="true" />
-            <span>{statusLabel}</span>
+            <span className="hidden min-[360px]:inline">{statusLabel}</span>
           </span>
         </div>
 
-        <div className="flex shrink-0 items-center gap-1.5">
+        <div className="flex shrink-0 items-center gap-1 sm:gap-1.5">
           {config.isAuthenticated && (
             <button
               type="button"
@@ -540,8 +540,8 @@ export function ShreeChatPanel({
               className={cn(
                 'inline-flex h-8 shrink-0 items-center justify-center gap-1 rounded-full px-2 text-[11px] font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)] motion-reduce:transition-none sm:px-2.5',
                 historyOpen
-                  ? 'border border-[var(--accent-border)] bg-[var(--accent-soft)] text-[var(--accent)]'
-                  : 'shree-matte-pill text-[var(--text-secondary)] hover:text-[var(--text-primary)]',
+                  ? 'border border-[var(--shree-send-bg)] bg-[var(--shree-accent-soft-bg)] text-[var(--shree-accent-text)]'
+                  : 'shree-matte-pill text-[var(--shree-text-secondary)] hover:text-[var(--shree-text-primary)]',
               )}
             >
               <History className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
@@ -561,7 +561,7 @@ export function ShreeChatPanel({
           </button>
 
           {mode === 'widget' && (
-            <div className="flex shrink-0 items-center gap-1.5 border-l border-[var(--shree-divider)] pl-1.5">
+            <div className="flex shrink-0 items-center gap-1 border-l border-[var(--shree-divider)] pl-1 sm:gap-1.5 sm:pl-1.5">
               {onMinimize && (
                 <button
                   type="button"
@@ -596,7 +596,7 @@ export function ShreeChatPanel({
                   onClick={onClose}
                   title="Close"
                   aria-label="Close SHREE AI"
-                  className="shree-matte-pill inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-[var(--text-secondary)] transition-colors hover:border-red-500/40 hover:bg-red-500/10 hover:text-red-500 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-500 motion-reduce:transition-none"
+                  className="shree-matte-pill inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-[var(--shree-text-secondary)] transition-colors hover:border-[var(--shree-error-border)] hover:bg-[var(--shree-error-bg)] hover:text-[var(--shree-error-text)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-500 motion-reduce:transition-none"
                 >
                   <X className="h-3.5 w-3.5" aria-hidden="true" />
                 </button>
@@ -606,19 +606,19 @@ export function ShreeChatPanel({
         </div>
       </div>
 
-      {/* Scrollable Chat Body — min-h-0 flex-1 prevents colliding with bottom composer */}
-      <div className="relative min-h-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain px-3.5 py-4 sm:px-5">
+      {/* Scrollable Chat Body — solid opaque background, min-h-0 flex-1 prevents composer overlap */}
+      <div className="shree-matte-body relative min-h-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain px-3.5 py-4 sm:px-5">
         {historyOpen ? (
           <div className="space-y-3">
             <div className="flex items-center justify-between gap-2">
-              <p className="font-mono text-[11px] font-semibold uppercase tracking-wider text-[var(--accent)]">
+              <p className="font-mono text-[11px] font-semibold uppercase tracking-wider text-[var(--shree-accent-text)]">
                 Your Saved Conversations
               </p>
               {conversations.length > 0 && (
                 <button
                   type="button"
                   onClick={() => void clearAllHistory()}
-                  className="text-[11px] font-medium text-red-600 hover:underline dark:text-red-400"
+                  className="text-[11px] font-medium text-[var(--shree-error-text)] hover:underline"
                 >
                   Clear All
                 </button>
@@ -628,11 +628,14 @@ export function ShreeChatPanel({
             {historyLoading ? (
               <div className="space-y-2">
                 {[1, 2, 3].map((k) => (
-                  <div key={k} className="liquid-skeleton h-12 w-full rounded-xl" />
+                  <div
+                    key={k}
+                    className="h-12 w-full animate-pulse rounded-xl border border-[var(--shree-divider)] bg-[var(--shree-control-bg)]"
+                  />
                 ))}
               </div>
             ) : conversations.length === 0 ? (
-              <div className="rounded-2xl border border-[var(--shree-divider)] bg-[var(--shree-chip-bg)] p-6 text-center text-xs text-[var(--text-secondary)]">
+              <div className="rounded-2xl border border-[var(--shree-chip-border)] bg-[var(--shree-chip-bg)] p-6 text-center text-xs text-[var(--shree-text-secondary)]">
                 No saved conversations yet. Start chatting with SHREE to save your private study history automatically.
               </div>
             ) : (
@@ -643,8 +646,8 @@ export function ShreeChatPanel({
                     className={cn(
                       'flex items-center justify-between gap-2 rounded-xl border p-3 text-xs transition-colors motion-reduce:transition-none',
                       conversationId === conv.id
-                        ? 'border-[var(--accent-border)] bg-[var(--accent-soft)]'
-                        : 'border-[var(--shree-divider)] bg-[var(--shree-chip-bg)] hover:border-[var(--accent-border)]',
+                        ? 'border-[var(--shree-send-bg)] bg-[var(--shree-accent-soft-bg)]'
+                        : 'border-[var(--shree-chip-border)] bg-[var(--shree-chip-bg)] hover:border-[var(--shree-send-bg)]',
                     )}
                   >
                     <button
@@ -652,10 +655,10 @@ export function ShreeChatPanel({
                       onClick={() => void openConversation(conv.id)}
                       className="min-w-0 flex-1 text-left"
                     >
-                      <p className="truncate font-semibold text-[var(--text-primary)]">
+                      <p className="truncate font-semibold text-[var(--shree-text-primary)]">
                         {conv.title}
                       </p>
-                      <p className="mt-0.5 font-mono text-[10px] text-[var(--text-muted)]">
+                      <p className="mt-0.5 font-mono text-[10px] text-[var(--shree-text-muted)]">
                         {new Date(conv.updatedAt).toLocaleDateString('en-IN', {
                           day: '2-digit',
                           month: 'short',
@@ -666,7 +669,7 @@ export function ShreeChatPanel({
                       type="button"
                       onClick={() => void deleteConversation(conv.id)}
                       aria-label={`Delete conversation ${conv.title}`}
-                      className="shrink-0 rounded-lg p-1.5 text-[var(--text-muted)] hover:bg-red-500/12 hover:text-red-500"
+                      className="shrink-0 rounded-lg p-1.5 text-[var(--shree-text-muted)] hover:bg-[var(--shree-error-bg)] hover:text-[var(--shree-error-text)]"
                     >
                       <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
                     </button>
@@ -676,7 +679,7 @@ export function ShreeChatPanel({
             )}
           </div>
         ) : messages.length === 0 ? (
-          /* Welcome Screen — min-h-full (never locked h-full) scrolls safely on short viewports */
+          /* Welcome Screen — solid opaque surface, scrolls safely on short viewports */
           <div className="flex min-h-full flex-col justify-between gap-5 py-1">
             <div className="my-auto flex w-full flex-col items-center text-center">
               <div className="mb-3 flex justify-center">
@@ -684,7 +687,7 @@ export function ShreeChatPanel({
               </div>
 
               {config.userSummary && (
-                <span className="mb-3 inline-flex max-w-full items-center gap-1.5 rounded-full border border-[var(--accent-border)] bg-[var(--accent-soft)] px-3 py-1 font-mono text-[10px] font-medium text-[var(--accent)]">
+                <span className="mb-3 inline-flex max-w-full items-center gap-1.5 rounded-full border border-[var(--shree-chip-border)] bg-[var(--shree-accent-soft-bg)] px-3 py-1 font-mono text-[10px] font-medium text-[var(--shree-accent-text)]">
                   <Sparkles className="h-3 w-3 shrink-0" aria-hidden="true" />
                   <span className="truncate">
                     {config.userSummary.firstName} · {config.userSummary.branchShortName} ·{' '}
@@ -693,12 +696,12 @@ export function ShreeChatPanel({
                 </span>
               )}
 
-              <p className="max-w-sm whitespace-pre-line text-sm leading-relaxed font-medium text-[var(--text-primary)]">
+              <p className="max-w-sm whitespace-pre-line text-sm leading-relaxed font-medium text-[var(--shree-text-primary)]">
                 {config.welcomeMessage}
               </p>
 
               {!config.aiConfigured && (
-                <div className="mt-4 w-full max-w-md rounded-2xl border border-amber-500/35 bg-amber-500/10 p-3.5 text-left text-xs text-amber-800 dark:text-amber-200">
+                <div className="mt-4 w-full max-w-md rounded-2xl border border-[var(--shree-warn-border)] bg-[var(--shree-warn-bg)] p-3.5 text-left text-xs text-[var(--shree-warn-text)]">
                   <p className="flex items-center gap-1.5 font-semibold">
                     <AlertTriangle className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                     <span>AI Provider Setup Required</span>
@@ -711,12 +714,12 @@ export function ShreeChatPanel({
               )}
 
               {!config.enabled && (
-                <div className="mt-4 w-full max-w-md rounded-2xl border border-amber-500/35 bg-amber-500/10 p-3.5 text-xs text-amber-800 dark:text-amber-200">
+                <div className="mt-4 w-full max-w-md rounded-2xl border border-[var(--shree-warn-border)] bg-[var(--shree-warn-bg)] p-3.5 text-xs text-[var(--shree-warn-text)]">
                   SHREE AI is currently paused by platform administrators.
                 </div>
               )}
 
-              {/* Suggested Prompts — contextual page-aware 2-column Grid */}
+              {/* Suggested Prompts — solid opaque 2-column Grid */}
               <div className="mt-5 grid w-full max-w-lg grid-cols-1 gap-2 sm:grid-cols-2">
                 {activeSuggestedPrompts.map((prompt) => (
                   <button
@@ -724,9 +727,9 @@ export function ShreeChatPanel({
                     type="button"
                     disabled={!config.enabled}
                     onClick={() => void sendMessage(prompt)}
-                    className="flex min-h-[42px] w-full items-center justify-start gap-2 rounded-xl border border-[var(--shree-divider)] bg-[var(--shree-chip-bg)] px-3 py-2 text-left text-xs font-medium leading-snug text-[var(--text-primary)] transition-colors hover:border-[var(--accent-border)] hover:bg-[var(--shree-chip-hover)] hover:text-[var(--accent)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)] disabled:opacity-50 motion-reduce:transition-none"
+                    className="flex min-h-[44px] w-full items-center justify-start gap-2 rounded-xl border border-[var(--shree-chip-border)] bg-[var(--shree-chip-bg)] px-3 py-2 text-left text-xs font-medium leading-snug text-[var(--shree-text-primary)] shadow-2xs transition-colors hover:border-[var(--shree-send-bg)] hover:bg-[var(--shree-chip-hover)] hover:text-[var(--shree-accent-text)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--shree-send-bg)] disabled:opacity-50 motion-reduce:transition-none"
                   >
-                    <Sparkles className="h-3.5 w-3.5 shrink-0 text-[var(--accent)]" aria-hidden="true" />
+                    <Sparkles className="h-3.5 w-3.5 shrink-0 text-[var(--shree-send-bg)]" aria-hidden="true" />
                     <span className="line-clamp-2">{prompt}</span>
                   </button>
                 ))}
@@ -734,8 +737,8 @@ export function ShreeChatPanel({
             </div>
 
             {!config.isAuthenticated && (
-              <p className="shrink-0 text-center text-[11px] text-[var(--text-muted)]">
-                <Link href="/login" className="font-semibold text-[var(--accent)] hover:underline">
+              <p className="shrink-0 text-center text-[11px] text-[var(--shree-text-muted)]">
+                <Link href="/login" className="font-semibold text-[var(--shree-accent-text)] hover:underline">
                   Sign in
                 </Link>{' '}
                 to save private chat history and personalize semester notes.
@@ -785,7 +788,7 @@ export function ShreeChatPanel({
                           <button
                             type="button"
                             onClick={() => void copyMessage(msg.id, msg.content)}
-                            className="inline-flex items-center gap-1 rounded-full border border-transparent px-2.5 py-1 text-[10px] font-medium text-[var(--text-secondary)] transition-colors hover:border-[var(--shree-divider)] hover:bg-[var(--shree-control-bg)] hover:text-[var(--text-primary)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)] motion-reduce:transition-none"
+                            className="inline-flex items-center gap-1 rounded-full border border-[var(--shree-control-border)] bg-[var(--shree-control-bg)] px-2.5 py-1 text-[10px] font-medium text-[var(--shree-text-secondary)] transition-colors hover:border-[var(--shree-send-bg)] hover:bg-[var(--shree-control-hover)] hover:text-[var(--shree-text-primary)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--shree-send-bg)] motion-reduce:transition-none"
                           >
                             {copiedMsgId === msg.id ? (
                               <>
@@ -804,9 +807,9 @@ export function ShreeChatPanel({
                     ) : (
                       /* Typing Indicator */
                       <div className="flex items-center gap-1.5 py-1.5" aria-label="SHREE is typing">
-                        <span className="h-2 w-2 animate-bounce rounded-full bg-[var(--accent)] [animation-delay:-0.25s] motion-reduce:animate-none" />
-                        <span className="h-2 w-2 animate-bounce rounded-full bg-[var(--accent)] [animation-delay:-0.12s] motion-reduce:animate-none" />
-                        <span className="h-2 w-2 animate-bounce rounded-full bg-[var(--accent)] motion-reduce:animate-none" />
+                        <span className="h-2 w-2 animate-bounce rounded-full bg-[var(--shree-send-bg)] [animation-delay:-0.25s] motion-reduce:animate-none" />
+                        <span className="h-2 w-2 animate-bounce rounded-full bg-[var(--shree-send-bg)] [animation-delay:-0.12s] motion-reduce:animate-none" />
+                        <span className="h-2 w-2 animate-bounce rounded-full bg-[var(--shree-send-bg)] motion-reduce:animate-none" />
                       </div>
                     )}
                   </div>
@@ -817,17 +820,17 @@ export function ShreeChatPanel({
             {errorBanner && (
               <div
                 role="alert"
-                className="animate-error-shake rounded-2xl border border-red-500/35 bg-red-500/10 p-3.5 text-xs text-red-700 dark:text-red-300"
+                className="animate-error-shake rounded-2xl border border-[var(--shree-error-border)] bg-[var(--shree-error-bg)] p-3.5 text-xs text-[var(--shree-error-text)]"
               >
                 <p className="font-semibold">{errorBanner.message}</p>
                 {errorBanner.setupHint && (
-                  <p className="mt-1 text-[11px] opacity-90">{errorBanner.setupHint}</p>
+                  <p className="mt-1 text-[11px]">{errorBanner.setupHint}</p>
                 )}
                 {lastUserMessageText && config.enabled && (
                   <button
                     type="button"
                     onClick={() => void sendMessage(lastUserMessageText)}
-                    className="mt-2 inline-flex items-center gap-1 rounded-full border border-red-500/30 bg-red-500/10 px-2.5 py-1 text-[11px] font-medium hover:bg-red-500/18"
+                    className="mt-2 inline-flex items-center gap-1 rounded-full border border-[var(--shree-error-border)] bg-[var(--shree-window-bg)] px-2.5 py-1 text-[11px] font-medium hover:bg-[var(--shree-control-hover)]"
                   >
                     <RotateCcw className="h-3 w-3" aria-hidden="true" />
                     <span>Retry question</span>
@@ -864,7 +867,7 @@ export function ShreeChatPanel({
                 : 'SHREE AI is currently paused'
             }
             aria-label="Message SHREE AI"
-            className="min-h-[24px] max-h-32 w-full min-w-0 flex-1 resize-none bg-transparent px-1.5 py-1 text-[13px] leading-relaxed text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none disabled:cursor-not-allowed disabled:opacity-60"
+            className="min-h-[24px] max-h-32 w-full min-w-0 flex-1 resize-none bg-transparent px-1.5 py-1 text-[16px] leading-relaxed text-[var(--shree-text-primary)] placeholder:text-[var(--shree-text-muted)] focus:outline-none disabled:cursor-not-allowed disabled:opacity-60 sm:text-[13px]"
           />
 
           <div className="flex shrink-0 items-center">
@@ -874,7 +877,7 @@ export function ShreeChatPanel({
                 onClick={stopGenerating}
                 title="Stop generating"
                 aria-label="Stop response"
-                className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-red-500/35 bg-red-500/12 text-red-600 transition-transform hover:scale-105 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-500 dark:text-red-400"
+                className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-[var(--shree-error-border)] bg-[var(--shree-error-bg)] text-[var(--shree-error-text)] transition-transform hover:scale-105 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-500"
               >
                 <Square className="h-3.5 w-3.5 fill-current" aria-hidden="true" />
               </button>
@@ -892,7 +895,7 @@ export function ShreeChatPanel({
           </div>
         </div>
 
-        <div className="mt-1.5 flex flex-wrap items-center justify-between gap-2 px-1 text-[10px] text-[var(--text-muted)]">
+        <div className="mt-1.5 flex flex-wrap items-center justify-between gap-2 px-1 text-[10px] text-[var(--shree-text-muted)]">
           <span>AI assistant · Double-check critical formulas</span>
           <span className="hidden sm:inline">Shift + Enter for newline</span>
         </div>

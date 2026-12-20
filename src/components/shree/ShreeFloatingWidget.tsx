@@ -84,7 +84,7 @@ export function ShreeFloatingWidget() {
 
   return (
     <>
-      {/* Floating Liquid Glass Launcher */}
+      {/* Floating Solid SHREE AI Launcher */}
       <AnimatePresence>
         {!isOpen && (
           <motion.div

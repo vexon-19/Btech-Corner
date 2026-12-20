@@ -19,13 +19,13 @@ function CodeSnippet({ language, code }: { language: string; code: string }) {
   };
 
   return (
-    <div className="my-2.5 w-full max-w-full overflow-hidden rounded-xl border border-[var(--shree-divider)] bg-[#0F172A]/84 text-slate-100 shadow-xs">
-      <div className="flex items-center justify-between gap-2 border-b border-white/10 px-3 py-1.5 font-mono text-[10px] uppercase tracking-wider text-slate-400">
+    <div className="my-2.5 w-full max-w-full overflow-hidden rounded-xl border border-[#283554] bg-[#0F172A] text-slate-100 shadow-xs">
+      <div className="flex items-center justify-between gap-2 border-b border-[#283554] bg-[#162038] px-3 py-1.5 font-mono text-[10px] uppercase tracking-wider text-slate-300">
         <span className="truncate">{language || 'code'}</span>
         <button
           type="button"
           onClick={() => void handleCopy()}
-          className="inline-flex shrink-0 items-center gap-1 rounded-md px-1.5 py-0.5 text-[10px] text-slate-300 transition-colors hover:bg-white/10 hover:text-white"
+          className="inline-flex shrink-0 items-center gap-1 rounded-md px-1.5 py-0.5 text-[10px] text-slate-200 transition-colors hover:bg-[#243252] hover:text-white"
         >
           {copied ? (
             <>
@@ -88,7 +88,7 @@ function renderInline(text: string): React.ReactNode[] {
       nodes.push(
         <code
           key={key}
-          className="rounded-md border border-[var(--glass-stroke)] bg-[var(--glass-surface-subtle)] px-1.5 py-0.5 font-mono text-[0.86em] text-[var(--accent)]"
+          className="rounded-md border border-[var(--shree-chip-border)] bg-[var(--shree-accent-soft-bg)] px-1.5 py-0.5 font-mono text-[0.86em] text-[var(--shree-accent-text)]"
         >
           {token.slice(1, -1)}
         </code>,
@@ -101,7 +101,7 @@ function renderInline(text: string): React.ReactNode[] {
       nodes.push(
         <span
           key={key}
-          className="inline-block rounded-md border border-[var(--accent-border)] bg-[var(--accent-soft)] px-1.5 py-0.5 font-mono text-[0.88em] text-[var(--text-primary)]"
+          className="inline-block rounded-md border border-[var(--shree-chip-border)] bg-[var(--shree-accent-soft-bg)] px-1.5 py-0.5 font-mono text-[0.88em] text-[var(--shree-text-primary)]"
         >
           {formula}
         </span>,
@@ -201,7 +201,7 @@ export function ShreeMarkdown({
       blocks.push(
         <div
           key={`math-${i}`}
-          className="my-2 overflow-x-auto rounded-xl border border-[var(--accent-border)] bg-[var(--accent-soft)] px-3.5 py-2.5 font-mono text-xs text-[var(--text-primary)]"
+          className="my-2 overflow-x-auto rounded-xl border border-[var(--shree-chip-border)] bg-[var(--shree-accent-soft-bg)] px-3.5 py-2.5 font-mono text-xs text-[var(--shree-text-primary)]"
         >
           {formulaLines.join('\n')}
         </div>,

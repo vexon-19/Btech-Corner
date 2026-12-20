@@ -28,7 +28,7 @@ export function NavbarLogoMark({ className, priority = false }: NavbarLogoMarkPr
         height={44}
         priority={priority}
         unoptimized
-        className="block h-[44px] w-[44px] bg-transparent object-contain"
+        className="block h-9 w-9 bg-transparent object-contain sm:h-[44px] sm:w-[44px]"
       />
     </Link>
   );

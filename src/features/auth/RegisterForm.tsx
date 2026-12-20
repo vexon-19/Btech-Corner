@@ -254,7 +254,7 @@ export function RegisterForm({
 
   if (registeredEmail) {
     return (
-      <PopIn immediate scale={0.95} className="liquid-panel-strong p-8 sm:p-10">
+      <PopIn immediate scale={0.95} className="liquid-panel-strong p-5 sm:p-10">
         <div className="inline-flex h-11 w-11 items-center justify-center rounded-2xl border border-[var(--accent-border)] bg-[var(--accent-soft)] text-[var(--accent)]">
           <MailCheck className="h-5 w-5" aria-hidden="true" />
         </div>

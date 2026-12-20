@@ -444,12 +444,12 @@ export function RepDashboardClient({
   const stats = overview?.stats;
 
   return (
-    <section className="relative min-h-[82vh] overflow-hidden border-b border-[var(--glass-stroke)] py-10 lg:py-14">
+    <section className="relative min-h-[82vh] overflow-x-clip border-b border-[var(--glass-stroke)] py-8 sm:py-10 lg:py-14">
       {toast && (
         <div
           role="status"
           className={cn(
-            'fixed right-5 bottom-6 z-50 rounded-full border px-4 py-2 text-xs font-medium shadow-lg backdrop-blur-xl',
+            'fixed right-[max(1rem,env(safe-area-inset-right))] bottom-[max(1rem,env(safe-area-inset-bottom))] z-50 max-w-[calc(100vw-2rem)] rounded-2xl border px-4 py-2 text-xs font-medium shadow-lg backdrop-blur-xl sm:right-5 sm:bottom-6 sm:rounded-full',
             toast.type === 'err'
               ? 'border-red-500/40 bg-red-500/15 text-red-700 dark:text-red-300'
               : 'border-[var(--accent-border)] bg-[var(--glass-surface-strong)] text-[var(--text-primary)]',
@@ -461,7 +461,7 @@ export function RepDashboardClient({
 
       <div className="mx-auto max-w-[1380px] space-y-6 px-5 sm:px-8 lg:px-12">
         {/* Header */}
-        <div className="liquid-card flex flex-wrap items-end justify-between gap-4 p-6 sm:p-8">
+        <div className="liquid-card flex flex-wrap items-end justify-between gap-4 p-5 sm:p-8">
           <div>
             <div className="flex flex-wrap items-center gap-2">
               <span className="inline-flex items-center gap-1.5 rounded-full border border-blue-500/35 bg-blue-500/10 px-3 py-1 font-mono text-[10px] font-semibold tracking-[0.14em] uppercase text-blue-600 dark:text-sky-400">
@@ -505,7 +505,7 @@ export function RepDashboardClient({
         )}
 
         {/* Section Tabs */}
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-nowrap gap-2 overflow-x-auto pb-1 sm:flex-wrap sm:overflow-visible">
           {tabs.filter((t) => t.allowed).map((t) => {
             const Icon = t.icon;
             const active = tab === t.id;
@@ -515,7 +515,7 @@ export function RepDashboardClient({
                 type="button"
                 onClick={() => setTab(t.id)}
                 className={cn(
-                  'inline-flex items-center gap-2 rounded-full border px-4 py-2 text-xs font-semibold transition-all',
+                  'inline-flex shrink-0 items-center gap-2 whitespace-nowrap rounded-full border px-4 py-2 text-xs font-semibold transition-all',
                   active
                     ? 'border-[var(--accent-border)] bg-[var(--accent-soft)] text-[var(--accent)] shadow-[var(--glass-highlight)]'
                     : 'border-[var(--glass-stroke)] bg-[var(--glass-surface-subtle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]',

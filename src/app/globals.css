@@ -34,6 +34,15 @@
     background-color: var(--accent);
     color: var(--accent-foreground);
   }
+
+  a,
+  button,
+  [role='button'],
+  input,
+  textarea,
+  select {
+    -webkit-tap-highlight-color: transparent;
+  }
 }
 
 .editorial-grid-bg {
@@ -127,71 +136,71 @@
   }
 }
 
-/* SHREE AI Matte Transparent Frosted Glass Primitives */
+/* SHREE AI Solid High-Contrast Primitives (100% opaque, no blur or bleed-through) */
 .shree-matte-window {
-  background: var(--shree-window-bg);
-  backdrop-filter: blur(24px) saturate(140%);
-  -webkit-backdrop-filter: blur(24px) saturate(140%);
+  position: relative;
+  background-color: var(--shree-window-bg);
+  opacity: 1;
   border: 1px solid var(--shree-window-border);
   box-shadow: var(--shree-window-shadow);
 }
 
 .shree-matte-header {
-  background: var(--shree-header-bg);
+  background-color: var(--shree-header-bg);
   border-bottom: 1px solid var(--shree-divider);
 }
 
+.shree-matte-body {
+  background-color: var(--shree-body-bg);
+}
+
 .shree-matte-footer {
-  background: var(--shree-input-bar-bg);
+  background-color: var(--shree-input-bar-bg);
   border-top: 1px solid var(--shree-divider);
 }
 
 .shree-matte-input {
-  background: var(--shree-input-shell-bg);
+  background-color: var(--shree-input-shell-bg);
   border: 1px solid var(--shree-input-shell-border);
-  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+  transition: border-color 0.18s ease, box-shadow 0.18s ease;
 }
 
 .shree-matte-input:focus-within {
-  border-color: var(--accent-border);
-  box-shadow: 0 0 0 3px var(--accent-soft);
+  border-color: var(--shree-send-bg);
+  box-shadow: 0 0 0 3px var(--shree-accent-soft-bg);
 }
 
 .shree-matte-bubble-assistant {
-  background: var(--shree-assistant-bubble-bg);
+  background-color: var(--shree-assistant-bubble-bg);
   border: 1px solid var(--shree-assistant-bubble-border);
   color: var(--shree-assistant-bubble-text);
+  box-shadow: 0 2px 8px -4px rgba(16, 27, 53, 0.12);
 }
 
 .shree-matte-bubble-user {
-  background: var(--shree-user-bubble-bg);
+  background-color: var(--shree-user-bubble-bg);
   border: 1px solid var(--shree-user-bubble-border);
   color: var(--shree-user-bubble-text);
+  box-shadow: 0 4px 12px -6px rgba(94, 70, 200, 0.36);
 }
 
 .shree-matte-pill {
-  background: var(--shree-control-bg);
-  border: 1px solid var(--shree-divider);
+  background-color: var(--shree-control-bg);
+  border: 1px solid var(--shree-control-border);
+  color: var(--shree-text-secondary);
 }
 
 .shree-matte-pill:hover {
-  background: var(--shree-control-hover);
-  border-color: var(--accent-border);
+  background-color: var(--shree-control-hover);
+  border-color: var(--shree-send-bg);
+  color: var(--shree-text-primary);
 }
 
 .shree-matte-launcher {
-  background: var(--shree-launcher-bg);
-  backdrop-filter: blur(24px) saturate(140%);
-  -webkit-backdrop-filter: blur(24px) saturate(140%);
+  background-color: var(--shree-launcher-bg);
+  opacity: 1;
   border: 1px solid var(--shree-launcher-border);
   box-shadow: var(--shree-launcher-shadow);
-}
-
-@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
-  .shree-matte-window,
-  .shree-matte-launcher {
-    background: var(--shree-window-fallback);
-  }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -279,6 +288,13 @@ select.liquid-input option,
 select.liquid-input optgroup {
   background-color: var(--glass-fallback-strong);
   color: var(--text-primary);
+}
+
+/* Prevent iOS Safari forced viewport zoom on focused controls below 640px */
+@media (max-width: 639px) {
+  .liquid-input {
+    font-size: 16px;
+  }
 }
 
 @keyframes marquee-scroll {

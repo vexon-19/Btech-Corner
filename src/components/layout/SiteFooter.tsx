@@ -11,7 +11,7 @@ export function SiteFooter() {
 
   return (
     <footer className="relative border-t border-[var(--glass-stroke)] bg-[var(--glass-nav-bg)] backdrop-blur-[var(--glass-blur-nav)]">
-      <div className="mx-auto max-w-[1380px] px-5 pt-14 pb-12 sm:px-8 lg:px-12">
+      <div className="mx-auto max-w-[1380px] px-4 pt-12 pb-[max(2.5rem,calc(env(safe-area-inset-bottom)+1.5rem))] sm:px-8 sm:pt-14 sm:pb-12 lg:px-12">
         <div className="grid grid-cols-1 gap-10 pb-12 sm:grid-cols-2 lg:grid-cols-12">
           <div className="space-y-4 lg:col-span-4">
             <NavbarLogoMark />
@@ -112,7 +112,7 @@ export function SiteFooter() {
           <p>
             © {year} {SITE_CONFIG.brandName}. Initiated at {SITE_CONFIG.institution.shortName}.
           </p>
-          <div className="flex flex-wrap items-center gap-3">
+          <div className="flex flex-wrap items-center gap-2.5 sm:gap-3">
             <p className="font-mono tracking-[0.14em] uppercase text-[var(--accent)]">
               {SITE_CONFIG.tagline} · Built with integrity
             </p>

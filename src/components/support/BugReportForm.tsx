@@ -339,7 +339,7 @@ export function BugReportForm({ mode = 'page', initialUser, onClose }: BugReport
           <label className="block text-xs font-medium text-[var(--text-primary)]">
             Severity Level *
           </label>
-          <div className="mt-1.5 grid grid-cols-4 gap-1.5" role="radiogroup" aria-label="Bug severity">
+          <div className="mt-1.5 grid grid-cols-2 gap-1.5 sm:grid-cols-4" role="radiogroup" aria-label="Bug severity">
             {BUG_REPORT_SEVERITIES.map((sev) => (
               <button
                 key={sev.value}

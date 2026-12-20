@@ -270,7 +270,7 @@ export function NotificationBell() {
       </button>
 
       {open && (
-        <div className="liquid-panel-strong absolute right-0 z-50 mt-2 w-[320px] max-w-[calc(100vw-2rem)] overflow-hidden rounded-2xl border border-[var(--glass-stroke)] shadow-xl">
+        <div className="liquid-panel-strong fixed inset-x-3 top-[max(4.75rem,calc(env(safe-area-inset-top)+4.25rem))] z-50 overflow-hidden rounded-2xl border border-[var(--glass-stroke)] shadow-xl sm:absolute sm:inset-x-auto sm:top-auto sm:right-0 sm:mt-2 sm:w-[340px]">
           <div className="flex items-center justify-between gap-2 border-b border-[var(--glass-stroke)] px-4 py-2.5">
             <span className="text-xs font-semibold text-[var(--text-primary)]">
               Notifications{unreadCount > 0 ? ` (${unreadCount})` : ''}
@@ -358,7 +358,7 @@ export function NotificationBell() {
               <div
                 role="status"
                 aria-live="polite"
-                className="fixed bottom-6 left-1/2 z-[70] flex -translate-x-1/2 items-center gap-3 rounded-full border border-[var(--glass-stroke-accent)] bg-slate-950/92 px-4 py-2.5 text-xs font-medium text-white shadow-xl backdrop-blur-xl"
+                className="fixed bottom-[max(1rem,env(safe-area-inset-bottom))] left-1/2 z-[70] flex w-[calc(100vw-1.5rem)] max-w-md -translate-x-1/2 items-center justify-between gap-3 rounded-2xl border border-[var(--glass-stroke-accent)] bg-slate-950/92 px-4 py-2.5 text-xs font-medium text-white shadow-xl backdrop-blur-xl sm:bottom-6 sm:w-auto sm:rounded-full"
               >
                 <span>{undoToast.text}</span>
                 {undoToast.ids && undoToast.ids.length > 0 && (

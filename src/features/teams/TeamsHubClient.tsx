@@ -174,9 +174,9 @@ export function TeamsHubClient({
         <div className="absolute top-1/3 right-1/5 h-80 w-80 rounded-full bg-[var(--ambient-violet)] blur-3xl opacity-65" />
       </div>
 
-      <div className="relative mx-auto max-w-[1380px] space-y-6 px-5 py-8 sm:px-8 lg:px-12 lg:py-10">
+      <div className="relative mx-auto max-w-[1380px] space-y-6 px-4 py-6 sm:px-8 sm:py-8 lg:px-12 lg:py-10">
         {/* Hero Header + Four Section Navigation */}
-        <section className="liquid-panel p-6 sm:p-8 space-y-6">
+        <section className="liquid-panel space-y-5 p-4 sm:space-y-6 sm:p-8">
           <div className="flex flex-col justify-between gap-4 lg:flex-row lg:items-end">
             <div className="space-y-2">
               <span className="inline-flex items-center gap-2 rounded-full border border-[var(--accent-border)] bg-[var(--accent-soft)] px-3 py-1 font-mono text-[10px] font-semibold tracking-[0.16em] uppercase text-[var(--accent)]">
@@ -205,7 +205,7 @@ export function TeamsHubClient({
           <div
             role="tablist"
             aria-label="Teams and Projects Sections"
-            className="grid grid-cols-2 gap-3 lg:grid-cols-4"
+            className="grid grid-cols-1 gap-2.5 min-[360px]:grid-cols-2 sm:gap-3 lg:grid-cols-4"
           >
             {mainSections.map((item) => {
               const Icon = item.icon;
@@ -218,7 +218,7 @@ export function TeamsHubClient({
                   aria-selected={active}
                   onClick={() => switchSection(item.id)}
                   className={cn(
-                    'flex items-center gap-3 rounded-2xl border p-3.5 text-left transition-all duration-200',
+                    'flex min-w-0 items-center gap-2.5 rounded-2xl border p-3 text-left transition-all duration-200 sm:gap-3 sm:p-3.5',
                     active
                       ? 'border-[var(--accent)] bg-[var(--accent-soft)] shadow-[0_8px_24px_-10px_var(--accent-glow)]'
                       : 'border-[var(--glass-stroke)] bg-[var(--glass-surface-strong)] hover:border-[var(--accent-border)]',

@@ -55,7 +55,7 @@ export async function StatsSection() {
                       </span>
                     </div>
 
-                    <div className="mt-6 font-serif text-5xl font-medium tracking-tight text-[var(--text-primary)]">
+                    <div className="mt-6 font-serif text-4xl font-medium tracking-tight text-[var(--text-primary)] sm:text-5xl">
                       <AnimatedCounter value={stat.value} suffix={stat.suffix} />
                     </div>
                   </div>

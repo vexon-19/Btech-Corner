@@ -61,19 +61,19 @@ export function DashboardShell({ context, children }: DashboardShellProps) {
   };
 
   return (
-    <div className="relative min-h-[82vh] overflow-hidden border-b border-[var(--glass-stroke)]">
+    <div className="relative min-h-[82vh] overflow-x-clip border-b border-[var(--glass-stroke)]">
       <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden">
         <div className="absolute -top-28 right-1/4 h-96 w-96 rounded-full bg-[var(--ambient-sky)] blur-3xl opacity-75" />
         <div className="absolute bottom-0 left-1/4 h-80 w-80 rounded-full bg-[var(--ambient-violet)] blur-3xl opacity-65" />
       </div>
       {/* Branch Context Strip */}
       <div className="relative border-b border-[var(--glass-stroke)] bg-[var(--glass-nav-bg)] backdrop-blur-[var(--glass-blur-nav)]">
-        <div className="mx-auto flex max-w-[1380px] flex-wrap items-center justify-between gap-4 px-5 py-4 sm:px-8 lg:px-12">
-          <div className="flex flex-wrap items-center gap-2.5">
-            <span className="rounded-full border border-[var(--accent-border)] bg-[var(--accent-soft)] px-3 py-1 font-mono text-[10px] font-semibold tracking-[0.14em] uppercase text-[var(--accent)]">
+        <div className="mx-auto flex max-w-[1380px] flex-wrap items-center justify-between gap-3 px-4 py-3 sm:gap-4 sm:px-8 sm:py-4 lg:px-12">
+          <div className="flex min-w-0 flex-wrap items-center gap-2 sm:gap-2.5">
+            <span className="rounded-full border border-[var(--accent-border)] bg-[var(--accent-soft)] px-3 py-1 font-mono text-[10px] font-semibold tracking-[0.12em] uppercase text-[var(--accent)] sm:tracking-[0.14em]">
               Verified Branch Context
             </span>
-            <span className="text-xs font-medium text-[var(--text-primary)]">
+            <span className="min-w-0 break-words text-xs font-medium text-[var(--text-primary)]">
               {context.college.shortName} · {context.branch.name} · {context.semester.label}
             </span>
           </div>
@@ -107,9 +107,49 @@ export function DashboardShell({ context, children }: DashboardShellProps) {
       </div>
 
       {/* Main Workspace Grid */}
-      <div className="mx-auto grid max-w-[1380px] grid-cols-1 gap-8 px-5 py-8 sm:px-8 lg:grid-cols-12 lg:px-12 lg:py-10">
-        {/* Sidebar Navigation */}
-        <aside className="lg:col-span-3">
+      <div className="mx-auto grid max-w-[1380px] grid-cols-1 gap-5 px-4 py-5 sm:gap-8 sm:px-8 sm:py-8 lg:grid-cols-12 lg:px-12 lg:py-10">
+        {/* Compact Horizontal Scroll Navigation (Mobile & Tablet) */}
+        <nav
+          aria-label="Dashboard Quick Navigation"
+          className="flex gap-1.5 overflow-x-auto pb-1 lg:hidden"
+        >
+          {navLinks.map((item) => {
+            const Icon = item.icon;
+            const active =
+              item.href === '/dashboard'
+                ? pathname === '/dashboard'
+                : pathname.startsWith(item.href);
+
+            return (
+              <Link
+                key={item.href}
+                href={item.href}
+                aria-current={active ? 'page' : undefined}
+                className={cn(
+                  'inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border px-3.5 py-2 text-xs font-medium transition-colors',
+                  active
+                    ? 'border-[var(--glass-stroke-accent)] bg-[var(--accent-soft)] text-[var(--accent)] shadow-[var(--glass-highlight)]'
+                    : 'border-[var(--glass-stroke)] bg-[var(--glass-surface-subtle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]',
+                )}
+              >
+                <Icon className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                <span>{item.label}</span>
+              </Link>
+            );
+          })}
+          {isStaff && (
+            <Link
+              href="/moderator"
+              className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border border-[var(--accent-border)] bg-[var(--accent-soft)] px-3.5 py-2 text-xs font-medium text-[var(--accent)]"
+            >
+              <ShieldCheck className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+              <span>Moderation</span>
+            </Link>
+          )}
+        </nav>
+
+        {/* Sidebar Navigation (Desktop) */}
+        <aside className="hidden lg:col-span-3 lg:block">
           <div className="liquid-panel p-5 lg:sticky lg:top-24">
             <div className="flex items-center gap-3 border-b border-[var(--glass-stroke)] pb-4">
               <UserAvatar
@@ -203,7 +243,7 @@ export function DashboardShell({ context, children }: DashboardShellProps) {
         </aside>
 
         {/* Active Dashboard View */}
-        <div className="lg:col-span-9">{children}</div>
+        <div className="min-w-0 lg:col-span-9">{children}</div>
       </div>
     </div>
   );

@@ -163,9 +163,9 @@ export function AdminShell({
     <div className="relative min-h-[84vh] overflow-x-clip border-b border-[var(--glass-stroke)]">
       {/* Top Admin Status Strip */}
       <div className="relative border-b border-[var(--glass-stroke)] bg-[var(--glass-nav-bg)] backdrop-blur-[var(--glass-blur-nav)]">
-        <div className="mx-auto flex max-w-[1440px] flex-wrap items-center justify-between gap-3 px-4 py-3.5 sm:px-8 lg:px-10">
-          <div className="flex flex-wrap items-center gap-2.5">
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-[var(--accent-border)] bg-[var(--accent-soft)] px-3 py-1 font-mono text-[10px] font-semibold tracking-[0.14em] uppercase text-[var(--accent)]">
+        <div className="mx-auto flex max-w-[1440px] flex-wrap items-center justify-between gap-2.5 px-3 py-3 sm:gap-3 sm:px-8 sm:py-3.5 lg:px-10">
+          <div className="flex min-w-0 flex-wrap items-center gap-2 sm:gap-2.5">
+            <span className="inline-flex max-w-full items-center gap-1.5 truncate rounded-full border border-[var(--accent-border)] bg-[var(--accent-soft)] px-3 py-1 font-mono text-[10px] font-semibold tracking-[0.12em] uppercase text-[var(--accent)] sm:tracking-[0.14em]">
               {isSuperAdmin ? (
                 <Crown className="h-3 w-3" aria-hidden="true" />
               ) : (
@@ -179,7 +179,7 @@ export function AdminShell({
             </span>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
             <Link
               href="/dashboard"
               className="inline-flex h-9 items-center rounded-full border border-[var(--glass-stroke)] bg-[var(--glass-surface-strong)] px-3.5 text-xs font-medium text-[var(--text-primary)] transition-colors hover:border-[var(--accent)]"
@@ -231,7 +231,7 @@ export function AdminShell({
               animate={{ opacity: 1, x: 0 }}
               exit={prefersReduced ? { opacity: 0 } : { opacity: 0, x: -24 }}
               transition={{ duration: 0.22, ease: EDITORIAL_EASE }}
-              className="liquid-panel-strong fixed inset-y-4 left-4 z-50 w-72 max-w-[calc(100vw-2rem)] overflow-y-auto p-4 lg:hidden"
+              className="liquid-panel-strong fixed top-[max(0.75rem,env(safe-area-inset-top))] bottom-[max(0.75rem,env(safe-area-inset-bottom))] left-[max(0.75rem,env(safe-area-inset-left))] z-50 w-72 max-w-[calc(100vw-1.5rem)] overflow-y-auto overscroll-contain p-4 lg:hidden"
             >
               <div className="mb-2 flex justify-end">
                 <button
@@ -250,7 +250,7 @@ export function AdminShell({
       </AnimatePresence>
 
       {/* Main Grid */}
-      <div className="mx-auto grid max-w-[1440px] grid-cols-1 gap-6 px-4 py-6 sm:px-8 lg:grid-cols-12 lg:gap-8 lg:px-10 lg:py-8">
+      <div className="mx-auto grid max-w-[1440px] grid-cols-1 gap-5 px-3 py-5 sm:gap-6 sm:px-8 sm:py-6 lg:grid-cols-12 lg:gap-8 lg:px-10 lg:py-8">
         <aside className="hidden lg:col-span-3 lg:block xl:col-span-2">
           <div className="liquid-panel p-4 lg:sticky lg:top-24">{navContent}</div>
         </aside>

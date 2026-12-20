@@ -134,7 +134,7 @@ export function LoginForm({
   const inputClass = 'liquid-input mt-1.5 h-11 w-full px-3.5 text-sm';
 
   return (
-    <PopIn immediate scale={0.96} className="liquid-panel-strong p-6 sm:p-9">
+    <PopIn immediate scale={0.96} className="liquid-panel-strong p-5 sm:p-9">
       <SetupStatusBanner supabaseConfigured={supabaseConfigured} />
 
       {authRequiredNotice && (

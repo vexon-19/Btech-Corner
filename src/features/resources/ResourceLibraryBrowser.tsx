@@ -356,23 +356,23 @@ export function ResourceLibraryBrowser({
   return (
     <div className="space-y-8">
       {/* Search & Multi-Facet Filter Bar */}
-      <div className="liquid-panel-strong space-y-5 p-6">
+      <div className="liquid-panel-strong space-y-5 p-4 sm:p-6">
         {/* Two-option Scope Switcher: My College Resources vs All Resources */}
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--glass-stroke)] pb-4">
-          <div className="inline-flex flex-wrap rounded-full border border-[var(--glass-stroke)] bg-[var(--glass-surface-subtle)] p-1">
+          <div className="flex w-full flex-col gap-1 rounded-2xl border border-[var(--glass-stroke)] bg-[var(--glass-surface-subtle)] p-1 sm:inline-flex sm:w-auto sm:flex-row sm:flex-wrap sm:rounded-full">
             {studentContext && (
               <button
                 type="button"
                 onClick={() => handleScopeSwitch('college')}
                 className={cn(
-                  'inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-xs font-semibold transition',
+                  'inline-flex min-w-0 max-w-full items-center justify-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-semibold transition sm:rounded-full sm:px-4',
                   scope === 'college'
                     ? 'bg-gradient-to-r from-[var(--accent)] to-[var(--accent-secondary)] text-[var(--accent-foreground)] shadow-sm'
                     : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]',
                 )}
               >
-                <Building2 className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>
+                <Building2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                <span className="truncate">
                   My College Resources
                   {studentContext.collegeName ? ` · ${studentContext.collegeName}` : ''}
                 </span>
@@ -382,13 +382,13 @@ export function ResourceLibraryBrowser({
               type="button"
               onClick={() => handleScopeSwitch('all')}
               className={cn(
-                'inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-xs font-semibold transition',
+                'inline-flex items-center justify-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-semibold transition sm:rounded-full sm:px-4',
                 scope === 'all'
                   ? 'bg-gradient-to-r from-[var(--accent)] to-[var(--accent-secondary)] text-[var(--accent-foreground)] shadow-sm'
                   : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]',
               )}
             >
-              <Globe2 className="h-3.5 w-3.5" aria-hidden="true" />
+              <Globe2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
               <span>All Resources</span>
             </button>
           </div>

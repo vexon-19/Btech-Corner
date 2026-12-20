@@ -104,10 +104,10 @@ export function SiteHeader() {
 
   return (
     <>
-      <header className="sticky top-3 z-40 w-full px-3 sm:px-6 lg:px-8">
+      <header className="sticky top-[max(0.5rem,env(safe-area-inset-top))] z-40 w-full px-2.5 sm:top-3 sm:px-6 lg:px-8">
         <GlassNavbar
           scrolled={scrolled}
-          className="mx-auto flex h-16 max-w-[1380px] items-center justify-between gap-3 px-4 sm:px-6"
+          className="mx-auto flex h-14 max-w-[1380px] items-center justify-between gap-2 px-3 sm:h-16 sm:gap-3 sm:px-6"
         >
           <NavbarLogoMark priority />
 
@@ -145,11 +145,11 @@ export function SiteHeader() {
           </nav>
 
           {/* Right Controls */}
-          <div className="flex items-center gap-2">
+          <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
             <ThemeCustomizer />
 
             {session.isAuthenticated && session.user ? (
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-1.5 sm:gap-2">
                 <NotificationBell />
                 <ProfileAvatarMenu
                   user={session.user}
@@ -235,9 +235,9 @@ export function SiteHeader() {
               animate={{ opacity: 1, x: 0, scale: 1 }}
               exit={prefersReduced ? { opacity: 0 } : { opacity: 0, x: 24, scale: 0.98 }}
               transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
-              className="liquid-panel-strong fixed inset-x-3 top-22 bottom-3 z-50 overflow-y-auto rounded-3xl border-[var(--glass-stroke-accent)] p-6 xl:hidden"
+              className="liquid-panel-strong fixed inset-x-2.5 top-[max(4.75rem,calc(env(safe-area-inset-top)+4.25rem))] bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-50 overflow-y-auto overscroll-contain rounded-3xl border-[var(--glass-stroke-accent)] p-4 sm:inset-x-3 sm:top-22 sm:p-6 xl:hidden"
             >
-              <div className="mx-auto flex max-w-2xl flex-col justify-between gap-8">
+              <div className="mx-auto flex max-w-2xl flex-col justify-between gap-6 sm:gap-8">
                 <nav aria-label="Mobile Navigation" className="space-y-1.5">
                   {PRIMARY_NAV_ITEMS.map((item, idx) => {
                     const active =
@@ -253,19 +253,19 @@ export function SiteHeader() {
                           href={item.href}
                           onClick={() => setOpenForPathname(null)}
                           className={cn(
-                            'group flex items-center justify-between rounded-2xl px-4 py-3.5 transition-all active:scale-[0.99]',
+                            'group flex items-center justify-between rounded-2xl px-3 py-3 transition-all active:scale-[0.99] sm:px-4 sm:py-3.5',
                             active
                               ? 'border border-[var(--accent-border)] bg-[var(--accent-soft)]'
                               : 'hover:bg-[var(--glass-surface-subtle)]',
                           )}
                         >
-                          <div className="flex items-baseline gap-4">
-                            <span className="font-mono text-xs text-[var(--accent)]">
+                          <div className="flex min-w-0 items-baseline gap-3 sm:gap-4">
+                            <span className="shrink-0 font-mono text-xs text-[var(--accent)]">
                               {String(idx + 1).padStart(2, '0')}
                             </span>
                             <span
                               className={cn(
-                                'font-serif text-xl transition-colors',
+                                'truncate font-serif text-lg transition-colors sm:text-xl',
                                 active
                                   ? 'font-medium text-[var(--accent)]'
                                   : 'text-[var(--text-primary)] group-hover:text-[var(--accent)]',
@@ -321,7 +321,7 @@ export function SiteHeader() {
                       <span>Complete Profile Setup</span>
                     </LiquidLinkButton>
                   ) : (
-                    <div className="grid grid-cols-2 gap-2.5">
+                    <div className="grid grid-cols-1 gap-2.5 min-[360px]:grid-cols-2">
                       <LiquidLinkButton
                         href="/profile"
                         variant="primary"

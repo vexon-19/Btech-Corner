@@ -31,26 +31,26 @@ const MARQUEE_ITEMS = [
 export function HeroSection() {
   return (
     <section className="relative overflow-hidden border-b border-[var(--glass-stroke)] pt-5 pb-10 sm:pt-8 lg:pt-10">
-      <div className="relative mx-auto max-w-[1380px] px-5 pt-2 pb-14 sm:px-8 lg:px-12 lg:pb-20">
+      <div className="relative mx-auto max-w-[1380px] px-4 pt-2 pb-10 sm:px-8 sm:pb-14 lg:px-12 lg:pb-20">
         {/* Top Tagline Pill */}
-        <FadeUp immediate className="mb-4 flex justify-end lg:mb-2">
+        <FadeUp immediate className="mb-4 flex justify-start sm:justify-end lg:mb-2">
           <PopBadge
             delay={0.1}
-            className="gap-2 rounded-full border border-[var(--accent-border)] bg-[var(--accent-soft)] px-4 py-1.5 font-mono text-[11px] font-semibold tracking-[0.18em] uppercase text-[var(--accent)] backdrop-blur-md"
+            className="max-w-full gap-1.5 rounded-full border border-[var(--accent-border)] bg-[var(--accent-soft)] px-3 py-1.5 text-center font-mono text-[10px] font-semibold tracking-[0.1em] uppercase text-[var(--accent)] backdrop-blur-md sm:gap-2 sm:px-4 sm:text-[11px] sm:tracking-[0.18em]"
           >
-            <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
+            <Sparkles className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
             <span>{SITE_CONFIG.tagline}</span>
           </PopBadge>
         </FadeUp>
 
         {/* Main Hero Grid */}
-        <div className="grid grid-cols-1 items-center gap-12 lg:grid-cols-12 lg:gap-10">
+        <div className="grid grid-cols-1 items-center gap-8 lg:grid-cols-12 lg:gap-10">
           {/* Left Typography + Liquid Glass CTAs */}
-          <div className="lg:col-span-7">
+          <div className="min-w-0 lg:col-span-7">
             <RevealText
               as="h1"
               immediate
-              className="font-sans text-[clamp(2.5rem,5.5vw,4.75rem)] leading-[1.03] font-bold tracking-[-0.03em] text-[var(--text-primary)]"
+              className="font-sans text-[clamp(2rem,8.5vw,4.75rem)] leading-[1.05] font-bold tracking-[-0.03em] text-[var(--text-primary)] sm:text-[clamp(2.5rem,5.5vw,4.75rem)] sm:leading-[1.03]"
             >
               Your Campus.{' '}
               <span className="font-serif font-medium italic text-[var(--accent)]">
@@ -68,12 +68,16 @@ export function HeroSection() {
               </p>
             </FadeUp>
 
-            <FadeUp immediate delay={0.16} className="mt-8 flex flex-wrap items-center gap-3.5">
+            <FadeUp
+              immediate
+              delay={0.16}
+              className="mt-7 flex flex-col gap-3 sm:mt-8 sm:flex-row sm:flex-wrap sm:items-center sm:gap-3.5"
+            >
               <LiquidLinkButton
                 href="/resources"
                 variant="primary"
                 size="lg"
-                className="group rounded-full px-7"
+                className="group w-full justify-center rounded-full px-7 sm:w-auto"
               >
                 <span>Explore Resources</span>
                 <ArrowUpRight
@@ -86,7 +90,7 @@ export function HeroSection() {
                 href="/register"
                 variant="secondary"
                 size="lg"
-                className="group rounded-full px-7"
+                className="group w-full justify-center rounded-full px-7 sm:w-auto"
               >
                 <span>Join BTech Corner</span>
                 <ArrowDownRight
