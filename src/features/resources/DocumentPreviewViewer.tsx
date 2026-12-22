@@ -20,6 +20,7 @@ import {
   ZoomIn,
   ZoomOut,
 } from 'lucide-react';
+import { PdfCanvasViewer } from '@/features/resources/PdfCanvasViewer';
 import { cn } from '@/lib/utils';
 import type { DocumentPreviewPayload, PptxSlidePreview } from '@/types/preview';
 
@@ -212,24 +213,11 @@ export function DocumentPreviewViewer({
   const isImage = mimeType.startsWith('image/');
   const isPreviewOnly = !allowDownload;
 
-  const [payload, setPayload] = useState<DocumentPreviewPayload | null>(() => {
-    if (isPdf) {
-      return {
-        kind: 'pdf',
-        previewUrl: `/api/resources/${resourceId}/file?mode=preview${isPreviewOnly ? '#toolbar=0&navpanes=0' : ''}`,
-      };
-    }
-    if (isImage) {
-      return {
-        kind: 'image',
-        previewUrl: `/api/resources/${resourceId}/file?mode=preview`,
-      };
-    }
-    return null;
-  });
-  const [loading, setLoading] = useState(!isPdf && !isImage);
+  const [payload, setPayload] = useState<DocumentPreviewPayload | null>(null);
+  const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [mediaLoadError, setMediaLoadError] = useState(false);
+  const [imageTriedFallback, setImageTriedFallback] = useState(false);
 
   // Interactive viewer state
   const [slideIdx, setSlideIdx] = useState(0);
@@ -242,12 +230,10 @@ export function DocumentPreviewViewer({
   const stageContainerRef = useRef<HTMLDivElement | null>(null);
 
   const loadServerPreview = useCallback(async () => {
-    if (isPdf || isImage) {
-      setMediaLoadError(false);
-      return;
-    }
     setLoading(true);
     setError(null);
+    setMediaLoadError(false);
+    setImageTriedFallback(false);
     try {
       const res = await fetch(`/api/resources/${resourceId}/preview`, { cache: 'no-store' });
       const json = (await res.json()) as DocumentPreviewPayload & { error?: string };
@@ -265,12 +251,15 @@ export function DocumentPreviewViewer({
     } finally {
       setLoading(false);
     }
-  }, [isImage, isPdf, resourceId]);
+  }, [resourceId]);
 
   useEffect(() => {
-    if (isPdf || isImage) return;
     let active = true;
-    fetch(`/api/resources/${resourceId}/preview`, { cache: 'no-store' })
+    const controller = new AbortController();
+    fetch(`/api/resources/${resourceId}/preview`, {
+      cache: 'no-store',
+      signal: controller.signal,
+    })
       .then(async (res) => {
         const json = (await res.json()) as DocumentPreviewPayload & { error?: string };
         if (!active) return;
@@ -283,9 +272,11 @@ export function DocumentPreviewViewer({
         setSlideIdx(0);
         setSheetIdx(0);
         setError(null);
+        setMediaLoadError(false);
+        setImageTriedFallback(false);
       })
-      .catch(() => {
-        if (!active) return;
+      .catch((err) => {
+        if (!active || (err instanceof Error && err.name === 'AbortError')) return;
         setError('Network issue while loading document preview. Please retry.');
         setPayload(null);
       })
@@ -294,8 +285,9 @@ export function DocumentPreviewViewer({
       });
     return () => {
       active = false;
+      controller.abort();
     };
-  }, [isImage, isPdf, resourceId]);
+  }, [resourceId]);
 
   // Keyboard navigation for PPTX slides
   useEffect(() => {
@@ -370,7 +362,7 @@ export function DocumentPreviewViewer({
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          {(payload?.kind === 'pptx' || payload?.kind === 'image') && (
+          {(payload?.kind === 'pdf' || payload?.kind === 'pptx' || payload?.kind === 'image') && (
             <div className="inline-flex items-center gap-1 rounded-full border border-[var(--glass-stroke)] bg-[var(--glass-surface-strong)] px-2 py-0.5 text-[11px]">
               <button
                 type="button"
@@ -383,7 +375,7 @@ export function DocumentPreviewViewer({
               <span className="min-w-[38px] text-center font-mono text-[10px]">{zoom}%</span>
               <button
                 type="button"
-                onClick={() => setZoom((z) => Math.min(150, z + 25))}
+                onClick={() => setZoom((z) => Math.min(200, z + 25))}
                 aria-label="Zoom in"
                 className="p-0.5 text-[var(--text-secondary)] hover:text-[var(--accent)]"
               >
@@ -392,7 +384,11 @@ export function DocumentPreviewViewer({
             </div>
           )}
 
-          {(payload?.kind === 'pptx' || payload?.kind === 'docx' || payload?.kind === 'spreadsheet') && (
+          {(payload?.kind === 'pdf' ||
+            payload?.kind === 'image' ||
+            payload?.kind === 'pptx' ||
+            payload?.kind === 'docx' ||
+            payload?.kind === 'spreadsheet') && (
             <button
               type="button"
               onClick={() => void toggleFullscreen()}
@@ -405,6 +401,16 @@ export function DocumentPreviewViewer({
                 <Maximize2 className="h-3.5 w-3.5" aria-hidden="true" />
               )}
             </button>
+          )}
+
+          {allowDownload && (
+            <a
+              href={`/api/resources/${resourceId}/file?mode=download`}
+              className="inline-flex h-7 items-center gap-1 rounded-full border border-[var(--glass-stroke)] bg-[var(--glass-surface-strong)] px-2.5 font-mono text-[10px] font-semibold uppercase text-[var(--text-primary)] hover:border-[var(--accent)] hover:text-[var(--accent)]"
+            >
+              <Download className="h-3 w-3" aria-hidden="true" />
+              <span className="hidden sm:inline">Download</span>
+            </a>
           )}
 
           {(isPdf || isImage) && (!isPreviewOnly || isModeratorOrAdmin) && (
@@ -456,23 +462,28 @@ export function DocumentPreviewViewer({
           </div>
         </div>
       ) : payload?.kind === 'pdf' ? (
-        <div className="relative">
-          <WatermarkOverlay viewerWatermark={viewerWatermark} resourceId={resourceId} />
-          <iframe
-            src={payload.previewUrl}
-            title={title}
-            className="relative z-0 h-[620px] w-full bg-[var(--bg-primary)]"
-          />
-        </div>
+        <PdfCanvasViewer
+          previewUrl={payload.previewUrl}
+          fallbackUrl={payload.fallbackUrl}
+          resourceId={resourceId}
+          title={title}
+          zoom={zoom}
+          allowDownload={allowDownload}
+          isPreviewOnly={isPreviewOnly}
+          isModeratorOrAdmin={isModeratorOrAdmin}
+          viewerWatermark={viewerWatermark}
+          onRetry={() => void loadServerPreview()}
+          onResetZoom={() => setZoom(100)}
+        />
       ) : payload?.kind === 'image' ? (
-        <div className="relative flex justify-center overflow-auto bg-[var(--bg-primary)] p-4 select-none">
+        <div className="relative flex justify-center overflow-auto bg-slate-100/80 p-4 select-none dark:bg-slate-950/75">
           <WatermarkOverlay viewerWatermark={viewerWatermark} resourceId={resourceId} />
           {mediaLoadError ? (
             <div className="py-16 text-center">
               <p className="text-xs text-[var(--text-secondary)]">Image preview failed to load.</p>
               <button
                 type="button"
-                onClick={() => setMediaLoadError(false)}
+                onClick={() => void loadServerPreview()}
                 className="mt-3 inline-flex items-center gap-1.5 rounded-full border border-[var(--glass-stroke)] px-3.5 py-1.5 text-xs font-semibold"
               >
                 <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" /> Retry
@@ -481,12 +492,26 @@ export function DocumentPreviewViewer({
           ) : (
             /* eslint-disable-next-line @next/next/no-img-element */
             <img
-              src={payload.previewUrl}
+              src={
+                imageTriedFallback && payload.fallbackUrl
+                  ? payload.fallbackUrl
+                  : payload.previewUrl
+              }
               alt={title}
-              onError={() => setMediaLoadError(true)}
+              onError={() => {
+                if (
+                  !imageTriedFallback &&
+                  payload.fallbackUrl &&
+                  payload.fallbackUrl !== payload.previewUrl
+                ) {
+                  setImageTriedFallback(true);
+                } else {
+                  setMediaLoadError(true);
+                }
+              }}
               draggable={!isPreviewOnly}
               style={{ transform: `scale(${zoom / 100})`, transformOrigin: 'top center' }}
-              className="relative z-0 max-h-[620px] w-auto object-contain transition-transform"
+              className="relative z-0 max-h-[620px] w-auto rounded-lg bg-white object-contain shadow-md transition-transform"
             />
           )}
         </div>

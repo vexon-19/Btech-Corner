@@ -382,6 +382,7 @@ export async function getResourceRawPaths(id: string): Promise<{
   permissionsOverriddenAt: string | null;
   filePath: string;
   fileMimeType: string;
+  fileSizeBytes: number;
   coverImagePath: string | null;
 } | null> {
   if (!isSupabaseAdminConfigured()) return null;
@@ -402,10 +403,11 @@ export async function getResourceRawPaths(id: string): Promise<{
       permissions_overridden_at?: string | null;
       file_path: string;
       file_mime_type: string;
+      file_size_bytes?: number;
       cover_image_path: string | null;
     }[]
   >(
-    `/resources?id=eq.${encodeURIComponent(id)}&select=id,title,status,uploader_id,college_id,branch_id,is_college_wide,allow_download,show_identity,requested_allow_download,requested_show_identity,permissions_overridden_at,file_path,file_mime_type,cover_image_path`,
+    `/resources?id=eq.${encodeURIComponent(id)}&select=id,title,status,uploader_id,college_id,branch_id,is_college_wide,allow_download,show_identity,requested_allow_download,requested_show_identity,permissions_overridden_at,file_path,file_mime_type,file_size_bytes,cover_image_path`,
     { useServiceRole: true, expectedErrorCodes: ['42703', 'PGRST204'] },
   );
 
@@ -421,10 +423,11 @@ export async function getResourceRawPaths(id: string): Promise<{
         is_college_wide: boolean;
         file_path: string;
         file_mime_type: string;
+        file_size_bytes?: number;
         cover_image_path: string | null;
       }[]
     >(
-      `/resources?id=eq.${encodeURIComponent(id)}&select=id,title,status,uploader_id,college_id,branch_id,is_college_wide,file_path,file_mime_type,cover_image_path`,
+      `/resources?id=eq.${encodeURIComponent(id)}&select=id,title,status,uploader_id,college_id,branch_id,is_college_wide,file_path,file_mime_type,file_size_bytes,cover_image_path`,
       { useServiceRole: true },
     );
   }
@@ -450,6 +453,7 @@ export async function getResourceRawPaths(id: string): Promise<{
     permissionsOverriddenAt: row.permissions_overridden_at ?? null,
     filePath: row.file_path,
     fileMimeType: row.file_mime_type,
+    fileSizeBytes: typeof row.file_size_bytes === 'number' && Number.isFinite(row.file_size_bytes) ? row.file_size_bytes : 0,
     coverImagePath: row.cover_image_path,
   };
 }

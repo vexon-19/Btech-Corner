@@ -179,9 +179,9 @@ export function ResourceDetailView({
               <div className="liquid-card flex items-start gap-2 px-5 py-3 text-[11px] text-[var(--text-secondary)]">
                 <ShieldAlert className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[var(--accent)]" aria-hidden="true" />
                 <span>
-                  Direct file downloads are blocked server-side (HTTP 403) and a viewer watermark
-                  overlay is active. Note: visual watermarks and viewer hints deter casual copying
-                  but cannot prevent OS/device screenshots.
+                  Preview-only mode is enabled for this resource. Direct downloads are restricted by
+                  the uploader or administrator, and a viewer watermark overlay is active. Visual
+                  watermarks deter casual copying but cannot prevent OS or device screenshots.
                 </span>
               </div>
             )}

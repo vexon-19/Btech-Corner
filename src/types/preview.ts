@@ -99,10 +99,16 @@ export type DocumentPreviewPayload =
   | {
       kind: 'pdf';
       previewUrl: string;
+      fallbackUrl?: string;
+      signed?: boolean;
+      expiresInSeconds?: number;
     }
   | {
       kind: 'image';
       previewUrl: string;
+      fallbackUrl?: string;
+      signed?: boolean;
+      expiresInSeconds?: number;
     }
   | {
       kind: 'unsupported_legacy';
