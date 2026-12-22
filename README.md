@@ -98,7 +98,7 @@ BTech Corner brings together college-scoped academic resources, student teams an
 ### Steps
 1. **Clone the repository**
    ```bash
-   git clone <repository-url>
+   git clone https://github.com/vexon-19/Btech-Corner.git
    cd btech-corner
    ```
 2. **Install dependencies**
