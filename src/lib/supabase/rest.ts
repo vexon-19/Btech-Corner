@@ -699,7 +699,8 @@ export async function supabaseRestRequest<T>(
   };
   };
 
-  if (isSafeRead && !options.signal) {
+  // Deduplicate only non-authenticated reads (never share in-flight promises across user JWTs)
+  if (isSafeRead && !options.signal && !accessToken) {
     const dedupeKey = buildInflightReadKey(roleMode, accessToken, method, path, options.body);
     const existing = inflightReadRequests.get(dedupeKey);
     if (existing) {

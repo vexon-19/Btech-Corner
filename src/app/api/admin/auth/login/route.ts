@@ -12,7 +12,7 @@ import { isAdminRole } from '@/lib/admin-auth';
 import { checkRateLimit, getClientIp } from '@/lib/rate-limit';
 import { checkFailedLoginAndAlert, extractRequestClientMeta } from '@/lib/security-monitor';
 import { getSupabaseConfig, isSupabaseAdminConfigured } from '@/lib/supabase/config';
-import { setSessionCookies } from '@/lib/supabase/cookies';
+import { AUTH_NO_STORE_HEADERS, setSessionCookies } from '@/lib/supabase/cookies';
 import { supabaseRestRequest } from '@/lib/supabase/rest';
 import { adminLoginSchema } from '@/lib/validations/admin';
 import type { UserRole } from '@/types/auth';
@@ -314,11 +314,14 @@ export async function POST(request: Request) {
     },
   });
 
-  const response = NextResponse.json({
-    success: true,
-    role: adminProfile.role,
-    redirectTo: '/admin',
-  });
+  const response = NextResponse.json(
+    {
+      success: true,
+      role: adminProfile.role,
+      redirectTo: '/admin',
+    },
+    { headers: AUTH_NO_STORE_HEADERS },
+  );
 
   for (const c of ssrCookies) {
     response.cookies.set(c.name, c.value, c.options);

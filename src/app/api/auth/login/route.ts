@@ -11,7 +11,7 @@ import {
   resolveSuspensionExpiryIfNeeded,
 } from '@/lib/security-monitor';
 import { getSupabaseConfig, isSupabaseAdminConfigured } from '@/lib/supabase/config';
-import { getRoleRedirectPath, setSessionCookies } from '@/lib/supabase/cookies';
+import { AUTH_NO_STORE_HEADERS, getRoleRedirectPath, setSessionCookies } from '@/lib/supabase/cookies';
 import { supabaseRestRequest } from '@/lib/supabase/rest';
 import { loginSchema } from '@/lib/validations/auth';
 
@@ -120,7 +120,7 @@ export async function POST(request: Request) {
   const userId = authData.user.id;
 
   if (!authData.user.email_confirmed_at) {
-    await supabase.auth.signOut();
+    await supabase.auth.signOut({ scope: 'local' });
     return NextResponse.json(
       {
         code: 'EMAIL_NOT_VERIFIED',
@@ -180,7 +180,7 @@ export async function POST(request: Request) {
       reason: profile.suspension_reason ?? null,
     });
     if (!restored) {
-      await supabase.auth.signOut();
+      await supabase.auth.signOut({ scope: 'local' });
       await recordSecurityEvent({
         eventType: 'auth_suspended_login_blocked',
         severity: 'low',
@@ -221,15 +221,18 @@ export async function POST(request: Request) {
   }
 
   const prefRow = prefsRes.data?.[0];
-  const response = NextResponse.json({
-    success: true,
-    role: profile.role,
-    redirectTo: getRoleRedirectPath(profile.role),
-    preferences: {
-      mode: prefRow?.theme_mode ?? 'light',
-      accent: prefRow?.accent_color ?? 'blue',
+  const response = NextResponse.json(
+    {
+      success: true,
+      role: profile.role,
+      redirectTo: getRoleRedirectPath(profile.role),
+      preferences: {
+        mode: prefRow?.theme_mode ?? 'light',
+        accent: prefRow?.accent_color ?? 'blue',
+      },
     },
-  });
+    { headers: AUTH_NO_STORE_HEADERS },
+  );
 
   ssrCookies.forEach(({ name, value, options }) => {
     response.cookies.set(name, value, options);

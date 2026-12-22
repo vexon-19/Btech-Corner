@@ -142,7 +142,7 @@ export async function GET(request: Request) {
   }
 
   if (profile.is_suspended) {
-    await supabase.auth.signOut();
+    await supabase.auth.signOut({ scope: 'local' });
     const suspendedUrl = new URL('/login', origin);
     suspendedUrl.searchParams.set(
       'oauth_error',

@@ -4,6 +4,7 @@ import type { NextRequest } from 'next/server';
 import { getSupabaseConfig } from '@/lib/supabase/config';
 import {
   ACCESS_TOKEN_COOKIE,
+  AUTH_NO_STORE_HEADERS,
   REFRESH_TOKEN_COOKIE,
   REMEMBER_COOKIE,
   resolveVerifiedToken,
@@ -91,6 +92,13 @@ export async function proxy(request: NextRequest) {
 
   const rememberMe = request.cookies.get(REMEMBER_COOKIE)?.value !== '0';
 
+  const applyNoStore = (res: NextResponse) => {
+    res.headers.set('Cache-Control', AUTH_NO_STORE_HEADERS['Cache-Control']);
+    res.headers.set('Pragma', AUTH_NO_STORE_HEADERS.Pragma);
+    res.headers.set('Vary', AUTH_NO_STORE_HEADERS.Vary);
+    return res;
+  };
+
   if (ssrUser?.id) {
     const {
       data: { session: ssrSession },
@@ -104,7 +112,7 @@ export async function proxy(request: NextRequest) {
       setSessionCookies(response, ssrSession, rememberMe);
     }
 
-    return response;
+    return applyNoStore(response);
   }
 
   const accessToken = request.cookies.get(ACCESS_TOKEN_COOKIE)?.value;
@@ -116,14 +124,14 @@ export async function proxy(request: NextRequest) {
       if (verified.refreshedSession) {
         setSessionCookies(response, verified.refreshedSession, rememberMe);
       }
-      return response;
+      return applyNoStore(response);
     }
   }
 
   const redirectRes = NextResponse.redirect(buildLoginRedirect(request, pathname, search));
   redirectRes.cookies.delete(ACCESS_TOKEN_COOKIE);
   redirectRes.cookies.delete(REFRESH_TOKEN_COOKIE);
-  return redirectRes;
+  return applyNoStore(redirectRes);
 }
 
 export const config = {

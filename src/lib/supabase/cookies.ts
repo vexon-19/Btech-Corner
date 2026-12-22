@@ -13,6 +13,12 @@ export const REMEMBER_COOKIE = 'bc_session_remember';
 
 const THIRTY_DAYS_SECONDS = 60 * 60 * 24 * 30;
 
+export const AUTH_NO_STORE_HEADERS = {
+  'Cache-Control': 'private, no-store, no-cache, must-revalidate, max-age=0',
+  Pragma: 'no-cache',
+  Vary: 'Cookie',
+} as const;
+
 export function getRoleRedirectPath(role: UserRole): string {
   if (role === 'admin' || role === 'super_admin') return '/admin';
   if (role === 'moderator') return '/moderator';
@@ -52,9 +58,9 @@ export function setSessionCookies(
 }
 
 export function clearSessionCookies(response: NextResponse) {
-  response.cookies.delete(ACCESS_TOKEN_COOKIE);
-  response.cookies.delete(REFRESH_TOKEN_COOKIE);
-  response.cookies.delete(REMEMBER_COOKIE);
+  response.cookies.set(ACCESS_TOKEN_COOKIE, '', { path: '/', maxAge: 0, httpOnly: true, sameSite: 'lax' });
+  response.cookies.set(REFRESH_TOKEN_COOKIE, '', { path: '/', maxAge: 0, httpOnly: true, sameSite: 'lax' });
+  response.cookies.set(REMEMBER_COOKIE, '', { path: '/', maxAge: 0, httpOnly: true, sameSite: 'lax' });
 }
 
 export function isJwtTokenExpired(accessToken: string, skewSeconds = 15): boolean {

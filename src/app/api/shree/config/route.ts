@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { getShreeSettings, resolveShreeProvider } from '@/lib/shree-ai';
+import { AUTH_NO_STORE_HEADERS } from '@/lib/supabase/cookies';
 import { getAuthSessionState } from '@/lib/supabase/session';
 import type { ShreePublicConfig } from '@/types/shree';
 
@@ -34,6 +35,6 @@ export async function GET() {
   };
 
   return NextResponse.json(payload, {
-    headers: { 'Cache-Control': 'no-store, max-age=0' },
+    headers: AUTH_NO_STORE_HEADERS,
   });
 }

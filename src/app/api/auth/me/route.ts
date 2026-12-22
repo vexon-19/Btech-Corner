@@ -1,19 +1,16 @@
 import { NextResponse } from 'next/server';
 import { getActiveRepAssignment } from '@/lib/college-reps';
+import { AUTH_NO_STORE_HEADERS } from '@/lib/supabase/cookies';
 import { getAuthSessionState, getRoleRedirectPath } from '@/lib/supabase/session';
 
 export const dynamic = 'force-dynamic';
-
-const NO_STORE_HEADERS = {
-  'Cache-Control': 'no-store, max-age=0',
-};
 
 export async function GET() {
   const state = await getAuthSessionState();
   if (state.status === 'unauthenticated') {
     return NextResponse.json(
       { isAuthenticated: false, needsOnboarding: false },
-      { headers: NO_STORE_HEADERS },
+      { headers: AUTH_NO_STORE_HEADERS },
     );
   }
 
@@ -32,7 +29,7 @@ export async function GET() {
           dashboardPath: '/onboarding',
         },
       },
-      { headers: NO_STORE_HEADERS },
+      { headers: AUTH_NO_STORE_HEADERS },
     );
   }
 
@@ -62,6 +59,6 @@ export async function GET() {
       },
       preferences: ctx.preferences,
     },
-    { headers: NO_STORE_HEADERS },
+    { headers: AUTH_NO_STORE_HEADERS },
   );
 }

@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { AUTH_NO_STORE_HEADERS } from '@/lib/supabase/cookies';
 import { getAuthenticatedContext } from '@/lib/supabase/session';
 import { supabaseRestRequest } from '@/lib/supabase/rest';
 import { themePreferencesSchema } from '@/lib/validations/auth';
@@ -6,7 +7,10 @@ import { themePreferencesSchema } from '@/lib/validations/auth';
 export async function GET() {
   const ctx = await getAuthenticatedContext();
   if (!ctx) {
-    return NextResponse.json({ authenticated: false }, { status: 401 });
+    return NextResponse.json(
+      { authenticated: false },
+      { status: 401, headers: AUTH_NO_STORE_HEADERS },
+    );
   }
 
   const preferencesStatus = ctx.preferencesStatus ?? 'loaded';
@@ -19,7 +23,7 @@ export async function GET() {
       retryable: preferencesStatus === 'unavailable',
     },
     {
-      headers: { 'Cache-Control': 'no-store, max-age=0' },
+      headers: AUTH_NO_STORE_HEADERS,
     },
   );
 }
@@ -65,8 +69,11 @@ export async function PATCH(request: Request) {
     );
   }
 
-  return NextResponse.json({
-    success: true,
-    preferences: parsed.data,
-  });
+  return NextResponse.json(
+    {
+      success: true,
+      preferences: parsed.data,
+    },
+    { headers: AUTH_NO_STORE_HEADERS },
+  );
 }
