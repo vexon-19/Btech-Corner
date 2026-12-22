@@ -103,11 +103,13 @@ export const ENGINEERING_BRANCH_PRESETS = [
   { code: 'CSE', name: 'Computer Science & Engineering', shortName: 'CSE' },
   { code: 'CSE-AIML', name: 'CSE (AI & Machine Learning)', shortName: 'CSE AI & ML' },
   { code: 'CSE-CYB', name: 'CSE (Cybersecurity)', shortName: 'CSE Cyber' },
+  { code: 'CSE-DS', name: 'CSE (Data Science)', shortName: 'CSE DS' },
   { code: 'IT', name: 'Information Technology', shortName: 'IT' },
   { code: 'ECE', name: 'Electronics & Communication', shortName: 'ECE' },
   { code: 'EE', name: 'Electrical Engineering', shortName: 'EE' },
   { code: 'ME', name: 'Mechanical Engineering', shortName: 'ME' },
   { code: 'CE', name: 'Civil Engineering', shortName: 'CE' },
+  { code: 'CHE', name: 'Chemical Engineering', shortName: 'CHE' },
 ] as const;
 
 export const COLLEGE_TYPES = [

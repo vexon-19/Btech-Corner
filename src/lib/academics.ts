@@ -33,6 +33,8 @@ const FALLBACK_BRANCHES: BranchOption[] = [
   { id: '00000000-0000-4000-8000-000000000106', collegeId: DEFAULT_COLLEGE_ID, code: 'EE', name: 'Electrical', shortName: 'EE', totalSemesters: 8 },
   { id: '00000000-0000-4000-8000-000000000107', collegeId: DEFAULT_COLLEGE_ID, code: 'ME', name: 'Mechanical', shortName: 'ME', totalSemesters: 8 },
   { id: '00000000-0000-4000-8000-000000000108', collegeId: DEFAULT_COLLEGE_ID, code: 'CE', name: 'Civil', shortName: 'CE', totalSemesters: 8 },
+  { id: '00000000-0000-4000-8000-000000000109', collegeId: DEFAULT_COLLEGE_ID, code: 'CSE-DS', name: 'CSE (Data Science)', shortName: 'CSE DS', totalSemesters: 8 },
+  { id: '00000000-0000-4000-8000-000000000110', collegeId: DEFAULT_COLLEGE_ID, code: 'CHE', name: 'Chemical Engineering', shortName: 'CHE', totalSemesters: 8 },
 ];
 
 const FALLBACK_SEMESTERS: SemesterOption[] = Array.from({ length: 8 }, (_, idx) => ({

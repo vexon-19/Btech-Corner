@@ -265,6 +265,12 @@ function detectRequestedBranchId(
   if (/\b(ai\s*&?\s*ml|aiml|artificial intelligence|cse-aiml)\b/.test(lower)) {
     return branches.find((b) => b.code.toUpperCase() === 'CSE-AIML')?.id;
   }
+  if (/\b(data science|cse-ds|cse ds|\bds\b)\b/.test(lower)) {
+    return branches.find((b) => b.code.toUpperCase() === 'CSE-DS')?.id;
+  }
+  if (/\b(chemical|\bche\b)\b/.test(lower)) {
+    return branches.find((b) => b.code.toUpperCase() === 'CHE')?.id;
+  }
   if (/\b(computer science|\bcse\b)\b/.test(lower)) {
     return branches.find((b) => b.code.toUpperCase() === 'CSE')?.id;
   }
