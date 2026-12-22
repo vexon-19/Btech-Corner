@@ -27,6 +27,8 @@ export async function GET(request: Request) {
     students = students.filter(
       (s) =>
         s.fullName.toLowerCase().includes(q) ||
+        s.id.toLowerCase().includes(q) ||
+        (s.email && s.email.toLowerCase().includes(q)) ||
         s.branchName.toLowerCase().includes(q) ||
         (s.enrollmentNumber && s.enrollmentNumber.toLowerCase().includes(q)),
     );

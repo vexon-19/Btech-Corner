@@ -66,7 +66,7 @@ interface RawResourceRow {
   branch_id: string;
   semester_id: number;
   subject_name: string;
-  uploader_id: string;
+  uploader_id: string | null;
   status: ResourceModerationStatus;
   moderation_notes: string | null;
   reviewed_by?: string | null;
@@ -672,7 +672,7 @@ export async function getAdminAnalyticsData(
 
   const studentIds = new Set(studentsOnly.map((s) => s.id));
   const activeStudentIds = new Set<string>();
-  for (const r of filteredResources) if (studentIds.has(r.uploader_id)) activeStudentIds.add(r.uploader_id);
+  for (const r of filteredResources) if (r.uploader_id && studentIds.has(r.uploader_id)) activeStudentIds.add(r.uploader_id);
   for (const d of filteredDiscussions) if (studentIds.has(d.author_id)) activeStudentIds.add(d.author_id);
   for (const c of filteredComments) if (studentIds.has(c.author_id)) activeStudentIds.add(c.author_id);
   for (const dl of filteredDownloads) if (dl.user_id && studentIds.has(dl.user_id)) activeStudentIds.add(dl.user_id);
@@ -795,6 +795,7 @@ export async function getAdminAnalyticsData(
     });
   }
   for (const r of resources) {
+    if (!r.uploader_id) continue;
     const entry = contribMap.get(r.uploader_id);
     if (!entry) continue;
     entry.totalUploads += 1;
@@ -868,12 +869,16 @@ export async function getAdminAnalyticsData(
 export async function getAdminStudentsList(): Promise<AdminStudentListItem[]> {
   if (!isSupabaseAdminConfigured()) return [];
 
-  const [profiles, privRes, resources, discussions, comments, collegesRes, branchesRes, semestersRes] =
+  const [profiles, privRes, repsRes, resources, discussions, comments, collegesRes, branchesRes, semestersRes] =
     await Promise.all([
       fetchProfilesSafe(),
       supabaseRestRequest<RawPrivateRow[]>(
-        '/student_private_details?select=user_id,enrollment_number',
+        '/student_private_details?select=user_id,email,enrollment_number',
         { useServiceRole: true },
+      ),
+      supabaseRestRequest<{ user_id: string }[]>(
+        '/college_representatives?is_active=eq.true&select=user_id',
+        { useServiceRole: true, expectedErrorCodes: ['42P01', 'PGRST205'] },
       ),
       fetchResourcesSafe(),
       fetchDiscussionsSafe(),
@@ -884,12 +889,14 @@ export async function getAdminStudentsList(): Promise<AdminStudentListItem[]> {
     ]);
 
   const privMap = new Map((privRes.data ?? []).map((p) => [p.user_id, p]));
+  const activeRepIds = new Set((repsRes.data ?? []).map((r) => r.user_id));
   const collegeMap = new Map((collegesRes.data ?? []).map((c) => [c.id, c.short_name]));
   const branchMap = new Map((branchesRes.data ?? []).map((b) => [b.id, b.name]));
   const semMap = new Map((semestersRes.data ?? []).map((s) => [s.id, s.label]));
 
   const uploadTotals = new Map<string, { total: number; approved: number }>();
   for (const r of resources) {
+    if (!r.uploader_id) continue;
     const prev = uploadTotals.get(r.uploader_id) ?? { total: 0, approved: 0 };
     prev.total += 1;
     if (r.status === 'approved') prev.approved += 1;
@@ -902,11 +909,14 @@ export async function getAdminStudentsList(): Promise<AdminStudentListItem[]> {
 
   return profiles.map((p) => {
     const up = uploadTotals.get(p.id) ?? { total: 0, approved: 0 };
+    const priv = privMap.get(p.id);
     return {
       id: p.id,
       fullName: p.full_name,
+      email: priv?.email ?? null,
       avatarUrl: p.avatar_url ?? null,
       role: p.role,
+      isCollegeRep: activeRepIds.has(p.id),
       adminUsername: p.admin_username ?? null,
       collegeShortName: collegeMap.get(p.college_id) ?? 'Campus',
       branchId: p.branch_id,
@@ -919,7 +929,7 @@ export async function getAdminStudentsList(): Promise<AdminStudentListItem[]> {
       suspensionReason: p.suspension_reason ?? null,
       suspendedAt: p.suspended_at ?? null,
       suspendedUntil: p.suspended_until ?? null,
-      enrollmentNumber: privMap.get(p.id)?.enrollment_number ?? null,
+      enrollmentNumber: priv?.enrollment_number ?? null,
       uploadedCount: up.total,
       approvedCount: up.approved,
       discussionCount: discTotals.get(p.id) ?? 0,
@@ -1037,8 +1047,8 @@ export async function getAdminResourcesList(): Promise<AdminResourceListItem[]> 
       isCollegeWide: Boolean(r.is_college_wide),
       semesterLabel: semMap.get(r.semester_id) ?? `Sem ${r.semester_id}`,
       subjectName: r.subject_name,
-      uploaderId: r.uploader_id,
-      uploaderName: profMap.get(r.uploader_id) ?? 'Student',
+      uploaderId: r.uploader_id ?? '',
+      uploaderName: r.uploader_id ? (profMap.get(r.uploader_id) ?? 'Student') : 'Deleted Account (Anonymous)',
       status: r.status,
       moderationNotes: r.moderation_notes,
       requestedAllowDownload: r.requested_allow_download ?? effectiveAllowDownload,

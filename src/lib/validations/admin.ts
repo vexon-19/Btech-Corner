@@ -53,6 +53,22 @@ export const studentModerationSchema = z.object({
   suspendedUntil: z.string().trim().nullable().optional(),
 });
 
+export const permanentUserDeleteSchema = z.object({
+  confirmEmail: z
+    .string()
+    .trim()
+    .email('Enter the exact registered email address to confirm.'),
+  reason: z
+    .string()
+    .trim()
+    .min(5, 'Provide an audit reason (at least 5 characters).')
+    .max(500, 'Reason cannot exceed 500 characters.'),
+  confirmPermanent: z.boolean().refine((v) => v === true, {
+    message: 'You must acknowledge that permanent deletion cannot be undone.',
+  }),
+  confirmPrivilegedAccount: z.boolean().optional().default(false),
+});
+
 export const adminResourceActionSchema = z.object({
   action: z.enum([
     'approve',

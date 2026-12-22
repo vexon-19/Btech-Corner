@@ -38,7 +38,7 @@ interface DbResourceJoinedRow {
   show_identity?: boolean;
   permissions_overridden_at?: string | null;
   permissions_override_reason?: string | null;
-  uploader_id: string;
+  uploader_id: string | null;
   status: ResourceModerationStatus;
   moderation_notes: string | null;
   download_count: number;
@@ -122,11 +122,13 @@ function mapJoinedResource(
         }
       : {}),
     uploaderId: canSeeRealIdentity ? row.uploader_id : null,
-    contributorName: effectiveShowIdentity
-      ? row.profiles?.full_name ?? 'Verified Contributor'
-      : mode === 'staff'
-        ? `${row.profiles?.full_name ?? 'Student'} (Hidden publicly)`
-        : 'Anonymous Contributor',
+    contributorName: !row.uploader_id
+      ? 'Anonymous Contributor'
+      : effectiveShowIdentity
+        ? row.profiles?.full_name ?? 'Verified Contributor'
+        : mode === 'staff'
+          ? `${row.profiles?.full_name ?? 'Student'} (Hidden publicly)`
+          : 'Anonymous Contributor',
     status: row.status,
     moderationNotes: row.moderation_notes,
     downloadCount: row.download_count,
@@ -388,7 +390,7 @@ export async function getResourceRawPaths(id: string): Promise<{
   id: string;
   title: string;
   status: ResourceModerationStatus;
-  uploaderId: string;
+  uploaderId: string | null;
   collegeId: string;
   branchId: string;
   isCollegeWide: boolean;
@@ -409,7 +411,7 @@ export async function getResourceRawPaths(id: string): Promise<{
       id: string;
       title: string;
       status: ResourceModerationStatus;
-      uploader_id: string;
+      uploader_id: string | null;
       college_id: string;
       branch_id: string;
       is_college_wide: boolean;
@@ -434,7 +436,7 @@ export async function getResourceRawPaths(id: string): Promise<{
         id: string;
         title: string;
         status: ResourceModerationStatus;
-        uploader_id: string;
+        uploader_id: string | null;
         college_id: string;
         branch_id: string;
         is_college_wide: boolean;
@@ -490,7 +492,7 @@ export async function getResourceDetailById(
   const row = res.data?.[0];
   if (!row) return null;
 
-  const isOwner = Boolean(viewerCtx && viewerCtx.userId === row.uploader_id);
+  const isOwner = Boolean(viewerCtx && row.uploader_id && viewerCtx.userId === row.uploader_id);
   const isModeratorOrAdmin = Boolean(viewerCtx && isStaffRole(viewerCtx.profile.role));
 
   if (row.status !== 'approved' && !isOwner && !isModeratorOrAdmin) {

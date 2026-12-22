@@ -91,11 +91,25 @@ export interface AdminAnalyticsBundle {
   warnings?: string[];
 }
 
+export interface UserDeletionImpact {
+  approvedResourcesToPreserve: number;
+  unapprovedResourcesToDelete: number;
+  discussionsToDelete: number;
+  commentsToDelete: number;
+  ownedTeamsToDelete: number;
+  ownedProjectsToDelete: number;
+  shreeConversationsToDelete: number;
+  verificationDocsToDelete: number;
+  isActiveCollegeRep: boolean;
+}
+
 export interface AdminStudentListItem {
   id: string;
   fullName: string;
+  email: string | null;
   avatarUrl: string | null;
   role: UserRole;
+  isCollegeRep?: boolean;
   adminUsername: string | null;
   collegeShortName: string;
   branchId: string;
@@ -120,6 +134,7 @@ export interface AdminStudentDetailData {
   student: AdminStudentListItem;
   bio: string;
   email: string | null;
+  deletionImpact?: UserDeletionImpact;
   resources: {
     id: string;
     title: string;

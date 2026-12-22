@@ -25,7 +25,7 @@ interface PatchedResourceResultRow {
   permissions_override_reason?: string | null;
 }
 
-function revalidateResourceRoutes(resourceId: string, uploaderId: string) {
+function revalidateResourceRoutes(resourceId: string, uploaderId: string | null) {
   revalidatePath('/');
   revalidatePath('/resources');
   revalidatePath(`/resources/${resourceId}`);
@@ -183,20 +183,22 @@ export async function POST(
           visibilityLabel,
         },
       }),
-      supabaseRestRequest('/notifications', {
-        method: 'POST',
-        useServiceRole: true,
-        prefer: 'return=minimal',
-        body: {
-          user_id: raw.uploaderId,
-          title: 'Resource Visibility Updated',
-          body: isCollegeWide
-            ? `"${raw.title}" is now shared across All Branches by administration.`
-            : `"${raw.title}" visibility was reverted to its assigned branch by administration.`,
-          link_href:
-            verified.status === 'approved' ? `/resources/${id}` : '/dashboard/uploads',
-        },
-      }),
+      raw.uploaderId
+        ? supabaseRestRequest('/notifications', {
+            method: 'POST',
+            useServiceRole: true,
+            prefer: 'return=minimal',
+            body: {
+              user_id: raw.uploaderId,
+              title: 'Resource Visibility Updated',
+              body: isCollegeWide
+                ? `"${raw.title}" is now shared across All Branches by administration.`
+                : `"${raw.title}" visibility was reverted to its assigned branch by administration.`,
+              link_href:
+                verified.status === 'approved' ? `/resources/${id}` : '/dashboard/uploads',
+            },
+          })
+        : Promise.resolve(),
     ]);
 
     revalidateResourceRoutes(id, raw.uploaderId);
@@ -426,28 +428,30 @@ export async function POST(
           requestedShowIdentity: raw.requestedShowIdentity,
         },
       }),
-      supabaseRestRequest('/notifications', {
-        method: 'POST',
-        useServiceRole: true,
-        prefer: 'return=minimal',
-        body: {
-          user_id: raw.uploaderId,
-          title:
-            action === 'approve'
-              ? 'Resource Approved'
-              : action === 'reject'
-                ? 'Resource Rejected'
-                : 'Resource Permissions Updated',
-          body:
-            action === 'approve'
-              ? `"${raw.title}" has been approved and published to the library.`
-              : action === 'reject'
-                ? `"${raw.title}" was rejected: ${reason.trim()}`
-                : `Administrator updated download/identity settings for "${raw.title}"${overrideReason.trim() ? `: ${overrideReason.trim()}` : '.'}`,
-          link_href:
-            verifiedRow.status === 'approved' ? `/resources/${id}` : '/dashboard/uploads',
-        },
-      }),
+      raw.uploaderId
+        ? supabaseRestRequest('/notifications', {
+            method: 'POST',
+            useServiceRole: true,
+            prefer: 'return=minimal',
+            body: {
+              user_id: raw.uploaderId,
+              title:
+                action === 'approve'
+                  ? 'Resource Approved'
+                  : action === 'reject'
+                    ? 'Resource Rejected'
+                    : 'Resource Permissions Updated',
+              body:
+                action === 'approve'
+                  ? `"${raw.title}" has been approved and published to the library.`
+                  : action === 'reject'
+                    ? `"${raw.title}" was rejected: ${reason.trim()}`
+                    : `Administrator updated download/identity settings for "${raw.title}"${overrideReason.trim() ? `: ${overrideReason.trim()}` : '.'}`,
+              link_href:
+                verifiedRow.status === 'approved' ? `/resources/${id}` : '/dashboard/uploads',
+            },
+          })
+        : Promise.resolve(),
     ]);
 
     revalidateResourceRoutes(id, raw.uploaderId);
@@ -538,17 +542,19 @@ export async function POST(
       },
       metadata: { title: raw.title, storageCleaned },
     }),
-    supabaseRestRequest('/notifications', {
-      method: 'POST',
-      useServiceRole: true,
-      prefer: 'return=minimal',
-      body: {
-        user_id: raw.uploaderId,
-        title: 'Resource Removed by Administration',
-        body: `"${raw.title}" was removed: ${reason.trim()}`,
-        link_href: '/dashboard/uploads',
-      },
-    }),
+    raw.uploaderId
+      ? supabaseRestRequest('/notifications', {
+          method: 'POST',
+          useServiceRole: true,
+          prefer: 'return=minimal',
+          body: {
+            user_id: raw.uploaderId,
+            title: 'Resource Removed by Administration',
+            body: `"${raw.title}" was removed: ${reason.trim()}`,
+            link_href: '/dashboard/uploads',
+          },
+        })
+      : Promise.resolve(),
   ]);
 
   revalidateResourceRoutes(id, raw.uploaderId);

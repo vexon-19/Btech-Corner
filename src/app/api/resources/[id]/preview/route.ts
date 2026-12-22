@@ -70,7 +70,7 @@ export async function GET(
       );
     }
 
-    const isOwner = ctx.userId === raw.uploaderId;
+    const isOwner = Boolean(raw.uploaderId && ctx.userId === raw.uploaderId);
     const isStaff = isStaffRole(ctx.profile.role);
 
     if (ctx.profile.isSuspended && !isStaff) {

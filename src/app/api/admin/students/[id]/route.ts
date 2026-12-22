@@ -1,10 +1,16 @@
 import crypto from 'node:crypto';
+import { revalidatePath } from 'next/cache';
 import { NextResponse } from 'next/server';
 import { isSuperAdminRole, requireAdminApiContext } from '@/lib/admin-auth';
 import { getAdminStudentDetail, recordAdminAuditLog } from '@/lib/admin-data';
+import {
+  getAuthoritativeUserEmail,
+  getUserDeletionImpact,
+  permanentlyDeleteUserAccount,
+} from '@/lib/admin-user-deletion';
 import { extractRequestClientMeta, recordSecurityEvent } from '@/lib/security-monitor';
 import { supabaseRestRequest } from '@/lib/supabase/rest';
-import { studentModerationSchema } from '@/lib/validations/admin';
+import { permanentUserDeleteSchema, studentModerationSchema } from '@/lib/validations/admin';
 
 function resolveSuspendedUntilIso(
   durationPreset: 'indefinite' | '24h' | '7d' | '30d' | 'custom',
@@ -41,12 +47,20 @@ export async function GET(
   const auth = await requireAdminApiContext();
   if (!auth.ok) return auth.response;
 
-  const detail = await getAdminStudentDetail(id);
+  const [detail, deletionImpact, authEmail] = await Promise.all([
+    getAdminStudentDetail(id),
+    getUserDeletionImpact(id),
+    getAuthoritativeUserEmail(id),
+  ]);
   if (!detail) {
     return NextResponse.json({ error: 'Student account not found.' }, { status: 404 });
   }
 
-  return NextResponse.json(detail);
+  return NextResponse.json({
+    ...detail,
+    email: authEmail ?? detail.email,
+    deletionImpact,
+  });
 }
 
 export async function PATCH(
@@ -249,5 +263,80 @@ export async function PATCH(
     isSuspended: suspend,
     suspendedUntil: suspendedUntilIso,
     message: suspend ? `Account suspended${untilLabel}.` : 'Account restored cleanly.',
+  });
+}
+
+export async function DELETE(
+  request: Request,
+  { params }: { params: Promise<{ id: string }> },
+) {
+  const { id } = await params;
+  if (!UUID_REGEX.test(id)) {
+    return NextResponse.json({ error: 'Invalid user identifier.' }, { status: 400 });
+  }
+
+  const auth = await requireAdminApiContext();
+  if (!auth.ok) return auth.response;
+
+  let body: unknown;
+  try {
+    body = await request.json();
+  } catch {
+    return NextResponse.json({ error: 'Invalid deletion confirmation payload.' }, { status: 400 });
+  }
+
+  const parsed = permanentUserDeleteSchema.safeParse(body);
+  if (!parsed.success) {
+    return NextResponse.json(
+      { error: parsed.error.issues[0]?.message || 'Check deletion confirmation fields.' },
+      { status: 400 },
+    );
+  }
+
+  const clientMeta = extractRequestClientMeta(request);
+  const result = await permanentlyDeleteUserAccount({
+    targetUserId: id,
+    actorId: auth.ctx.userId,
+    actorRole: auth.ctx.profile.role,
+    confirmEmail: parsed.data.confirmEmail,
+    reason: parsed.data.reason,
+    confirmPermanent: parsed.data.confirmPermanent,
+    confirmPrivilegedAccount: parsed.data.confirmPrivilegedAccount,
+    ipHash: clientMeta.ipHash ?? '',
+    userAgent: clientMeta.userAgent ?? '',
+  });
+
+  if (!result.ok) {
+    return NextResponse.json(
+      { error: result.error, code: result.code },
+      { status: result.status },
+    );
+  }
+
+  revalidatePath('/admin');
+  revalidatePath('/admin/students');
+  revalidatePath('/admin/resources');
+  revalidatePath('/admin/representatives');
+  revalidatePath('/resources');
+  revalidatePath('/contributors');
+  revalidatePath('/community');
+  revalidatePath('/teams');
+
+  const s = result.summary;
+  const parts = ['Account permanently deleted and verified inaccessible.'];
+  if (s.preservedApprovedResources > 0) {
+    parts.push(`${s.preservedApprovedResources} approved shared resource(s) anonymized and retained.`);
+  }
+  if (s.removedUnapprovedResources > 0) {
+    parts.push(`${s.removedUnapprovedResources} unapproved upload(s) removed.`);
+  }
+  if (s.deletedStorageObjects > 0) {
+    parts.push(`${s.deletedStorageObjects} personal/unreferenced storage file(s) cleaned.`);
+  }
+
+  return NextResponse.json({
+    success: true,
+    summary: s,
+    message: parts.join(' '),
   });
 }

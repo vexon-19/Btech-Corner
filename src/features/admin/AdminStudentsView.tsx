@@ -16,15 +16,21 @@ import {
   RotateCcw,
   Search,
   ShieldAlert,
+  Trash2,
   X,
 } from 'lucide-react';
 import { AdminConfirmModal } from '@/components/admin/AdminConfirmModal';
 import { IdentityBadge } from '@/components/ui/IdentityBadge';
+import { LiquidButton } from '@/components/ui/LiquidButton';
 import { UserAvatar } from '@/components/ui/UserAvatar';
 import { deduplicateBranches } from '@/lib/branch-utils';
 import { cn } from '@/lib/utils';
-import type { AdminStudentDetailData, AdminStudentListItem } from '@/types/admin';
-import type { BranchOption, SemesterOption } from '@/types/auth';
+import type {
+  AdminStudentDetailData,
+  AdminStudentListItem,
+  UserDeletionImpact,
+} from '@/types/admin';
+import type { BranchOption, SemesterOption, UserRole } from '@/types/auth';
 
 function formatDate(iso: string): string {
   try {
@@ -58,10 +64,14 @@ export function AdminStudentsView({
   initialStudents,
   branches,
   semesters,
+  currentAdminId,
+  currentAdminRole,
 }: {
   initialStudents: AdminStudentListItem[];
   branches: BranchOption[];
   semesters: SemesterOption[];
+  currentAdminId: string;
+  currentAdminRole: UserRole;
 }) {
   const router = useRouter();
   const prefersReduced = useReducedMotion();
@@ -88,7 +98,103 @@ export function AdminStudentsView({
   const [customUntil, setCustomUntil] = useState('');
   const [actionBusy, setActionBusy] = useState(false);
   const [modalError, setModalError] = useState<string | null>(null);
-  const [toast, setToast] = useState<string | null>(null);
+  const [toast, setToast] = useState<{ type: 'ok' | 'err'; text: string } | string | null>(null);
+
+  // Permanent deletion modal state
+  const [deleteTarget, setDeleteTarget] = useState<AdminStudentListItem | null>(null);
+  const [deleteTargetEmail, setDeleteTargetEmail] = useState<string | null>(null);
+  const [deleteImpact, setDeleteImpact] = useState<UserDeletionImpact | null>(null);
+  const [deleteImpactLoading, setDeleteImpactLoading] = useState(false);
+  const [deleteConfirmEmail, setDeleteConfirmEmail] = useState('');
+  const [deleteReason, setDeleteReason] = useState('');
+  const [deleteAckPermanent, setDeleteAckPermanent] = useState(false);
+  const [deleteAckPrivileged, setDeleteAckPrivileged] = useState(false);
+  const [deleteBusy, setDeleteBusy] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
+
+  const canDeleteAccount = (target: AdminStudentListItem): boolean => {
+    if (target.id === currentAdminId) return false;
+    if (target.role === 'admin' || target.role === 'super_admin') {
+      return currentAdminRole === 'super_admin';
+    }
+    return currentAdminRole === 'admin' || currentAdminRole === 'super_admin';
+  };
+
+  const openDeleteModal = async (student: AdminStudentListItem) => {
+    setDeleteTarget(student);
+    setDeleteTargetEmail(student.email);
+    setDeleteImpact(null);
+    setDeleteImpactLoading(true);
+    setDeleteConfirmEmail('');
+    setDeleteReason('');
+    setDeleteAckPermanent(false);
+    setDeleteAckPrivileged(false);
+    setDeleteError(null);
+    try {
+      const res = await fetch(`/api/admin/students/${encodeURIComponent(student.id)}`, {
+        cache: 'no-store',
+      });
+      if (res.ok) {
+        const json = (await res.json()) as AdminStudentDetailData;
+        setDeleteTargetEmail(json.email ?? student.email ?? null);
+        setDeleteImpact(json.deletionImpact ?? null);
+      } else {
+        setDeleteError('Could not load account dependency summary. Review carefully before continuing.');
+      }
+    } catch {
+      setDeleteError('Network issue while loading dependency summary.');
+    } finally {
+      setDeleteImpactLoading(false);
+    }
+  };
+
+  const executePermanentDelete = async () => {
+    if (!deleteTarget) return;
+    setDeleteError(null);
+    setDeleteBusy(true);
+    try {
+      const res = await fetch(`/api/admin/students/${encodeURIComponent(deleteTarget.id)}`, {
+        method: 'DELETE',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          confirmEmail: deleteConfirmEmail.trim(),
+          reason: deleteReason.trim(),
+          confirmPermanent: deleteAckPermanent,
+          confirmPrivilegedAccount: deleteAckPrivileged,
+        }),
+      });
+      const data = (await res.json()) as {
+        success?: boolean;
+        error?: string;
+        message?: string;
+      };
+      if (!res.ok) {
+        const errMsg = data.error || `Deletion failed (HTTP ${res.status}).`;
+        setDeleteError(errMsg);
+        setToast({ type: 'err', text: errMsg });
+        return;
+      }
+
+      const deletedId = deleteTarget.id;
+      setStudents((prev) => prev.filter((item) => item.id !== deletedId));
+      if (selectedDetail?.student.id === deletedId) {
+        setDetailOpen(false);
+        setSelectedDetail(null);
+      }
+      setDeleteTarget(null);
+      setToast({
+        type: 'ok',
+        text: data.message || 'User account permanently deleted.',
+      });
+      router.refresh();
+    } catch {
+      const errMsg = 'Network error while permanently deleting account.';
+      setDeleteError(errMsg);
+      setToast({ type: 'err', text: errMsg });
+    } finally {
+      setDeleteBusy(false);
+    }
+  };
 
   const uniqueBranches = useMemo(() => deduplicateBranches(branches), [branches]);
   const branchFilterMap = useMemo(
@@ -108,9 +214,13 @@ export function AdminStudentsView({
       if (statusFilter === 'unverified' && s.emailVerified) return false;
       if (search) {
         const matchesName = s.fullName.toLowerCase().includes(search);
+        const matchesEmail = Boolean(s.email?.toLowerCase().includes(search));
+        const matchesId = s.id.toLowerCase().includes(search);
         const matchesBranch = s.branchName.toLowerCase().includes(search);
         const matchesEnroll = Boolean(s.enrollmentNumber?.toLowerCase().includes(search));
-        if (!matchesName && !matchesBranch && !matchesEnroll) return false;
+        if (!matchesName && !matchesEmail && !matchesId && !matchesBranch && !matchesEnroll) {
+          return false;
+        }
       }
       return true;
     });
@@ -260,8 +370,19 @@ export function AdminStudentsView({
       </div>
 
       {toast && (
-        <div className="rounded-2xl border border-[var(--accent-border)] bg-[var(--accent-soft)] px-4 py-3 text-xs font-medium text-[var(--text-primary)]">
-          {toast}
+        <div
+          role="status"
+          className={cn(
+            'flex items-center justify-between gap-2 rounded-2xl border px-4 py-3 text-xs font-medium',
+            typeof toast === 'object' && toast.type === 'err'
+              ? 'border-red-500/35 bg-red-500/12 text-red-700 dark:text-red-300'
+              : 'border-[var(--accent-border)] bg-[var(--accent-soft)] text-[var(--text-primary)]',
+          )}
+        >
+          <span>{typeof toast === 'string' ? toast : toast.text}</span>
+          <button type="button" onClick={() => setToast(null)} aria-label="Dismiss notification">
+            <X className="h-3.5 w-3.5" aria-hidden="true" />
+          </button>
         </div>
       )}
 
@@ -276,7 +397,7 @@ export function AdminStudentsView({
             type="search"
             value={q}
             onChange={(e) => setQ(e.target.value)}
-            placeholder="Name, branch, enrollment..."
+            placeholder="Name, email, user ID, branch..."
             aria-label="Search students"
             className="liquid-input h-10 pr-3 pl-10 text-xs"
           />
@@ -363,12 +484,19 @@ export function AdminStudentsView({
                             <span className="truncate">{student.fullName}</span>
                             <IdentityBadge
                               isSuperAdmin={student.role === 'super_admin' && !student.isSuspended}
+                              isCollegeRep={Boolean(student.isCollegeRep && !student.isSuspended)}
                               size="xs"
                             />
                           </p>
                           <p className="font-mono text-[10px] uppercase text-[var(--accent)]">
                             {student.role.replace('_', ' ')}
+                            {student.isCollegeRep ? ' · Rep' : ''}
                           </p>
+                          {student.email && (
+                            <p className="truncate font-mono text-[10px] text-[var(--text-muted)]">
+                              {student.email}
+                            </p>
+                          )}
                         </div>
                       </div>
                     </td>
@@ -412,7 +540,7 @@ export function AdminStudentsView({
                       {formatDate(student.createdAt)}
                     </td>
                     <td className="px-5 py-3.5 text-right">
-                      <div className="inline-flex items-center gap-1.5">
+                      <div className="inline-flex flex-wrap items-center justify-end gap-1.5">
                         <button
                           type="button"
                           onClick={() => void openDetail(student.id)}
@@ -421,7 +549,7 @@ export function AdminStudentsView({
                           <Eye className="h-3 w-3" aria-hidden="true" />
                           <span>Inspect</span>
                         </button>
-                        {student.role !== 'super_admin' && (
+                        {student.role !== 'super_admin' && student.id !== currentAdminId && (
                           <button
                             type="button"
                             onClick={() => {
@@ -435,7 +563,7 @@ export function AdminStudentsView({
                               'inline-flex h-8 items-center gap-1 rounded-full border px-3 text-[11px] font-medium',
                               student.isSuspended
                                 ? 'border-emerald-500/35 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'
-                                : 'border-red-500/30 bg-red-500/10 text-red-600 dark:text-red-400',
+                                : 'border-amber-500/35 bg-amber-500/10 text-amber-700 dark:text-amber-300',
                             )}
                           >
                             {student.isSuspended ? (
@@ -449,6 +577,16 @@ export function AdminStudentsView({
                                 <span>Suspend</span>
                               </>
                             )}
+                          </button>
+                        )}
+                        {canDeleteAccount(student) && (
+                          <button
+                            type="button"
+                            onClick={() => void openDeleteModal(student)}
+                            className="inline-flex h-8 items-center gap-1 rounded-full border border-red-600/40 bg-red-600/12 px-3 text-[11px] font-semibold text-red-700 transition-colors hover:bg-red-600 hover:text-white dark:text-red-300"
+                          >
+                            <Trash2 className="h-3 w-3" aria-hidden="true" />
+                            <span>Delete User Permanently</span>
                           </button>
                         )}
                       </div>
@@ -538,12 +676,24 @@ export function AdminStudentsView({
                         )}
                       </div>
                     </div>
-                    <Link
-                      href={`/contributors/${selectedDetail.student.id}`}
-                      className="text-xs font-semibold text-[var(--accent)] hover:underline"
-                    >
-                      Public Contributor Page →
-                    </Link>
+                    <div className="flex flex-wrap items-center gap-3">
+                      <Link
+                        href={`/contributors/${selectedDetail.student.id}`}
+                        className="text-xs font-semibold text-[var(--accent)] hover:underline"
+                      >
+                        Public Contributor Page →
+                      </Link>
+                      {canDeleteAccount(selectedDetail.student) && (
+                        <button
+                          type="button"
+                          onClick={() => void openDeleteModal(selectedDetail.student)}
+                          className="inline-flex h-8 items-center gap-1 rounded-full border border-red-600/40 bg-red-600/12 px-3 text-[11px] font-semibold text-red-700 hover:bg-red-600 hover:text-white dark:text-red-300"
+                        >
+                          <Trash2 className="h-3 w-3" aria-hidden="true" />
+                          <span>Delete Permanently</span>
+                        </button>
+                      )}
+                    </div>
                   </div>
 
                   {selectedDetail.student.isSuspended && (
@@ -722,6 +872,259 @@ export function AdminStudentsView({
         }}
         onConfirm={() => void executeModeration()}
       />
+
+      {/* Global Permanent User Deletion Confirmation Modal */}
+      <AnimatePresence>
+        {deleteTarget && (() => {
+          const isPrivileged =
+            deleteTarget.role === 'admin' || deleteTarget.role === 'super_admin';
+          const emailMatches = Boolean(
+            deleteTargetEmail &&
+              deleteConfirmEmail.trim().toLowerCase() ===
+                deleteTargetEmail.trim().toLowerCase(),
+          );
+          const readyToDelete =
+            !deleteBusy &&
+            emailMatches &&
+            deleteReason.trim().length >= 5 &&
+            deleteAckPermanent &&
+            (!isPrivileged || deleteAckPrivileged);
+
+          return (
+            <div className="fixed inset-0 z-[60] flex items-center justify-center p-4">
+              <motion.div
+                aria-hidden="true"
+                initial={prefersReduced ? { opacity: 1 } : { opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0 }}
+                onClick={() => !deleteBusy && setDeleteTarget(null)}
+                className="fixed inset-0 bg-slate-950/55 backdrop-blur-sm"
+              />
+              <motion.div
+                role="dialog"
+                aria-modal="true"
+                aria-labelledby="permanent-delete-title"
+                initial={prefersReduced ? { opacity: 1 } : { opacity: 0, scale: 0.96, y: 10 }}
+                animate={{ opacity: 1, scale: 1, y: 0 }}
+                exit={{ opacity: 0, scale: 0.96, y: 8 }}
+                className="liquid-panel-strong relative z-10 max-h-[90vh] w-full max-w-lg overflow-y-auto p-6"
+              >
+                <div className="flex items-start justify-between gap-3">
+                  <div className="flex items-center gap-2.5">
+                    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-red-600/40 bg-red-600/15 text-red-600 dark:text-red-400">
+                      <Trash2 className="h-5 w-5" aria-hidden="true" />
+                    </span>
+                    <div>
+                      <h3
+                        id="permanent-delete-title"
+                        className="font-serif text-xl font-medium text-[var(--text-primary)]"
+                      >
+                        Delete User Permanently?
+                      </h3>
+                      <p className="font-mono text-[10px] font-semibold uppercase tracking-wider text-red-600 dark:text-red-400">
+                        Irreversible Platform-Wide Operation
+                      </p>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    disabled={deleteBusy}
+                    onClick={() => setDeleteTarget(null)}
+                    aria-label="Close permanent deletion dialog"
+                    className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-[var(--glass-stroke)] text-[var(--text-secondary)]"
+                  >
+                    <X className="h-4 w-4" aria-hidden="true" />
+                  </button>
+                </div>
+
+                <div className="mt-4 rounded-xl border border-red-500/35 bg-red-500/10 px-3.5 py-2.5 text-xs leading-relaxed text-red-800 dark:text-red-200">
+                  <strong>Warning:</strong> This permanently deletes the Supabase Auth login,
+                  profile, private details, preferences, follows, notifications, SHREE AI history,
+                  and personal files. This action <strong>cannot be undone</strong>.
+                </div>
+
+                {/* Account summary */}
+                <dl className="mt-4 divide-y divide-[var(--glass-stroke)] rounded-xl border border-[var(--glass-stroke)] bg-[var(--glass-surface-subtle)] px-4 text-xs">
+                  <div className="flex justify-between gap-3 py-2">
+                    <dt className="text-[var(--text-secondary)]">Name</dt>
+                    <dd className="text-right font-semibold text-[var(--text-primary)]">
+                      {deleteTarget.fullName}
+                    </dd>
+                  </div>
+                  <div className="flex justify-between gap-3 py-2">
+                    <dt className="text-[var(--text-secondary)]">Registered Email</dt>
+                    <dd className="break-all text-right font-mono text-[11px] font-semibold text-[var(--text-primary)]">
+                      {deleteTargetEmail ?? (deleteImpactLoading ? 'Loading...' : 'Unavailable')}
+                    </dd>
+                  </div>
+                  <div className="flex justify-between gap-3 py-2">
+                    <dt className="text-[var(--text-secondary)]">Role</dt>
+                    <dd className="font-mono text-[11px] uppercase text-[var(--accent)]">
+                      {deleteTarget.role.replace('_', ' ')}
+                      {deleteTarget.isCollegeRep ? ' · College Rep' : ''}
+                    </dd>
+                  </div>
+                  <div className="flex justify-between gap-3 py-2">
+                    <dt className="text-[var(--text-secondary)]">College</dt>
+                    <dd className="text-right text-[var(--text-primary)]">
+                      {deleteTarget.collegeShortName}
+                    </dd>
+                  </div>
+                  <div className="flex justify-between gap-3 py-2">
+                    <dt className="text-[var(--text-secondary)]">Branch</dt>
+                    <dd className="text-right text-[var(--text-primary)]">
+                      {deleteTarget.branchName}
+                    </dd>
+                  </div>
+                  <div className="flex justify-between gap-3 py-2">
+                    <dt className="text-[var(--text-secondary)]">Account Created</dt>
+                    <dd className="font-mono text-[11px] text-[var(--text-primary)]">
+                      {formatDateTime(deleteTarget.createdAt)}
+                    </dd>
+                  </div>
+                </dl>
+
+                {/* Retention Policy Impact */}
+                <div className="mt-3 rounded-xl border border-[var(--glass-stroke)] bg-[var(--glass-surface-subtle)] p-3.5 text-[11px] text-[var(--text-secondary)]">
+                  <p className="font-mono text-[10px] font-semibold uppercase tracking-wider text-[var(--accent)]">
+                    Data Retention Summary
+                  </p>
+                  {deleteImpactLoading ? (
+                    <p className="mt-1.5 inline-flex items-center gap-1.5">
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+                      Calculating account dependencies...
+                    </p>
+                  ) : deleteImpact ? (
+                    <ul className="mt-2 space-y-1">
+                      <li>
+                        • <strong>{deleteImpact.approvedResourcesToPreserve}</strong> approved shared
+                        resource(s) will be <strong>preserved anonymously</strong> (files &amp;
+                        counts retained).
+                      </li>
+                      <li>
+                        • <strong>{deleteImpact.unapprovedResourcesToDelete}</strong> unapproved
+                        upload(s) will be <strong>permanently deleted</strong> with unreferenced
+                        files.
+                      </li>
+                      <li>
+                        • <strong>{deleteImpact.discussionsToDelete}</strong> thread(s),{' '}
+                        <strong>{deleteImpact.commentsToDelete}</strong> comment(s),{' '}
+                        <strong>{deleteImpact.ownedTeamsToDelete}</strong> owned team(s),{' '}
+                        <strong>{deleteImpact.ownedProjectsToDelete}</strong> project(s), and{' '}
+                        <strong>{deleteImpact.shreeConversationsToDelete}</strong> SHREE AI
+                        conversation(s) will be removed.
+                      </li>
+                      {deleteImpact.isActiveCollegeRep && (
+                        <li className="font-semibold text-amber-700 dark:text-amber-300">
+                          • Active College Representative assignment will be permanently revoked.
+                        </li>
+                      )}
+                    </ul>
+                  ) : (
+                    <p className="mt-1.5">Dependency counts unavailable; server will verify safely.</p>
+                  )}
+                </div>
+
+                {deleteError && (
+                  <div
+                    role="alert"
+                    className="mt-3 rounded-xl border border-red-500/40 bg-red-500/12 px-3 py-2.5 text-xs font-medium text-red-700 dark:text-red-300"
+                  >
+                    {deleteError}
+                  </div>
+                )}
+
+                <div className="mt-4 space-y-3 text-xs">
+                  <div>
+                    <label
+                      htmlFor="confirm-delete-email"
+                      className="mb-1 block font-semibold text-[var(--text-primary)]"
+                    >
+                      Type the user&apos;s exact email to confirm *
+                    </label>
+                    <input
+                      id="confirm-delete-email"
+                      type="email"
+                      autoComplete="off"
+                      value={deleteConfirmEmail}
+                      onChange={(e) => setDeleteConfirmEmail(e.target.value)}
+                      placeholder={deleteTargetEmail ?? 'user@example.com'}
+                      className="liquid-input px-3 py-2 font-mono text-xs"
+                    />
+                  </div>
+
+                  <div>
+                    <label
+                      htmlFor="confirm-delete-reason"
+                      className="mb-1 block font-semibold text-[var(--text-primary)]"
+                    >
+                      Audit Reason (stored without user PII) *
+                    </label>
+                    <textarea
+                      id="confirm-delete-reason"
+                      rows={2}
+                      value={deleteReason}
+                      onChange={(e) => setDeleteReason(e.target.value)}
+                      placeholder="e.g. User deletion request, duplicate QA account, policy violation..."
+                      className="liquid-input p-2.5 text-xs"
+                    />
+                  </div>
+
+                  <label className="flex cursor-pointer items-start gap-2.5 text-[var(--text-primary)]">
+                    <input
+                      type="checkbox"
+                      checked={deleteAckPermanent}
+                      onChange={(e) => setDeleteAckPermanent(e.target.checked)}
+                      className="mt-0.5 h-4 w-4 accent-red-600"
+                    />
+                    <span>
+                      I understand this permanently deletes the account and cannot be undone.
+                    </span>
+                  </label>
+
+                  {isPrivileged && (
+                    <label className="flex cursor-pointer items-start gap-2.5 rounded-lg border border-amber-500/35 bg-amber-500/10 p-2.5 text-amber-800 dark:text-amber-200">
+                      <input
+                        type="checkbox"
+                        checked={deleteAckPrivileged}
+                        onChange={(e) => setDeleteAckPrivileged(e.target.checked)}
+                        className="mt-0.5 h-4 w-4 accent-red-600"
+                      />
+                      <span>
+                        <strong>Privileged account confirmation:</strong> I am a Super Admin
+                        explicitly authorizing permanent removal of this{' '}
+                        {deleteTarget.role.replace('_', ' ')} account.
+                      </span>
+                    </label>
+                  )}
+                </div>
+
+                <div className="mt-6 flex items-center justify-end gap-2 border-t border-[var(--glass-stroke)] pt-4">
+                  <LiquidButton
+                    variant="secondary"
+                    size="sm"
+                    disabled={deleteBusy}
+                    onClick={() => setDeleteTarget(null)}
+                    className="rounded-full"
+                  >
+                    Cancel
+                  </LiquidButton>
+                  <LiquidButton
+                    variant="destructive"
+                    size="sm"
+                    loading={deleteBusy}
+                    disabled={!readyToDelete}
+                    onClick={() => void executePermanentDelete()}
+                    className="rounded-full"
+                  >
+                    {deleteBusy ? 'Deleting Permanently...' : 'Confirm Permanent Deletion'}
+                  </LiquidButton>
+                </div>
+              </motion.div>
+            </div>
+          );
+        })()}
+      </AnimatePresence>
     </div>
   );
 }

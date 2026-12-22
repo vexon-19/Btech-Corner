@@ -12,7 +12,7 @@ export const metadata: Metadata = {
 };
 
 export default async function AdminStudentsPage() {
-  await requireAdminPageContext();
+  const ctx = await requireAdminPageContext();
   const [students, catalog] = await Promise.all([
     getAdminStudentsList(),
     getAcademicCatalog(),
@@ -23,6 +23,8 @@ export default async function AdminStudentsPage() {
       initialStudents={students}
       branches={catalog.branches}
       semesters={catalog.semesters}
+      currentAdminId={ctx.userId}
+      currentAdminRole={ctx.profile.role}
     />
   );
 }
