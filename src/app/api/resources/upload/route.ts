@@ -14,6 +14,7 @@ import { supabaseRestRequest } from '@/lib/supabase/rest';
 import { getAuthenticatedContext } from '@/lib/supabase/session';
 import {
   removePrivateResourceObjects,
+  sanitizeStorageSegment,
   uploadPrivateResourceObject,
 } from '@/lib/supabase/storage';
 import { resourceMetadataSchema } from '@/lib/validations/resource';
@@ -24,6 +25,7 @@ interface DbUploadPolicyRow {
 }
 
 export async function POST(request: Request) {
+  try {
   const ctx = await getAuthenticatedContext();
   if (!ctx) {
     return NextResponse.json({ error: 'Authentication required.' }, { status: 401 });
@@ -173,6 +175,17 @@ export async function POST(request: Request) {
     { useServiceRole: true },
   );
 
+  if (dupRes.error) {
+    console.error('[BTech Corner /api/resources/upload Duplicate Check Error]', {
+      error: dupRes.error,
+      code: dupRes.code,
+    });
+    return NextResponse.json(
+      { error: 'Could not verify duplicate resource status right now.' },
+      { status: 500 },
+    );
+  }
+
   if (dupRes.data?.length) {
     return NextResponse.json(
       {
@@ -183,7 +196,9 @@ export async function POST(request: Request) {
   }
 
   const resourceUuid = crypto.randomUUID();
-  const baseFolder = `${ctx.college.code}/${ctx.branch.code}/${ctx.userId}/${resourceUuid}`;
+  const safeCollege = sanitizeStorageSegment(ctx.college.code, 'college');
+  const safeBranch = sanitizeStorageSegment(ctx.branch.code, 'branch');
+  const baseFolder = `${safeCollege}/${safeBranch}/${ctx.userId}/${resourceUuid}`;
   const docObjectPath = `${baseFolder}/resource.${docValidation.file.extension}`;
 
   const docUpload = await uploadPrivateResourceObject(
@@ -340,4 +355,16 @@ export async function POST(request: Request) {
     },
     { status: 201 },
   );
+  } catch (err) {
+    console.error('[BTech Corner /api/resources/upload Unhandled Error]', err);
+    return NextResponse.json(
+      {
+        error:
+          err instanceof Error && process.env.NODE_ENV === 'development'
+            ? `Resource upload failed: ${err.message}`
+            : 'Unable to complete resource upload right now. Please try again.',
+      },
+      { status: 500 },
+    );
+  }
 }

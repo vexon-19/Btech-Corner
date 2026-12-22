@@ -71,6 +71,7 @@ export function ResourceUploadForm({
 }: ResourceUploadFormProps) {
   const docInputRef = useRef<HTMLInputElement>(null);
   const coverInputRef = useRef<HTMLInputElement>(null);
+  const submittingRef = useRef(false);
   const maxDocBytes = Math.max(1, maxUploadMb) * 1024 * 1024;
 
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
@@ -84,11 +85,13 @@ export function ResourceUploadForm({
   const [tagsList, setTagsList] = useState<string[]>([]);
 
   const [uploadProgress, setUploadProgress] = useState<number>(0);
+  const [uploadStage, setUploadStage] = useState<string>('Preparing upload...');
   const [uploading, setUploading] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [uploadedResult, setUploadedResult] = useState<{
     resourceId: string;
     title: string;
+    status: 'pending_review' | 'approved';
     allowDownload: boolean;
     showIdentity: boolean;
   } | null>(null);
@@ -215,101 +218,225 @@ export function ResourceUploadForm({
       return;
     }
 
-    const body = new FormData();
-    body.append('title', values.title);
-    body.append('description', values.description);
-    body.append('categoryId', String(values.categoryId));
-    body.append('academicYear', String(values.academicYear));
-    body.append('semesterId', String(values.semesterId));
-    body.append('subjectName', values.subjectName);
-    body.append('unitLabel', values.unitLabel ?? '');
-    body.append('resourceType', values.resourceType);
-    body.append('academicSession', values.academicSession);
-    body.append('tags', tagsList.length > 0 ? tagsList.join(',') : values.tags.join(','));
-    body.append('isCollegeWide', String(values.isCollegeWide));
-    body.append('allowDownload', String(values.allowDownload));
-    body.append('showIdentity', String(values.showIdentity));
-    body.append('file', selectedFile);
-    if (selectedCover) {
-      body.append('coverImage', selectedCover);
-    }
+    const metadataPayload = {
+      title: values.title,
+      description: values.description,
+      categoryId: values.categoryId,
+      academicYear: values.academicYear,
+      semesterId: values.semesterId,
+      subjectName: values.subjectName,
+      unitLabel: values.unitLabel ?? '',
+      resourceType: values.resourceType,
+      academicSession: values.academicSession,
+      tags: tagsList.length > 0 ? tagsList.join(',') : values.tags.join(','),
+      isCollegeWide: values.isCollegeWide,
+      allowDownload: values.allowDownload,
+      showIdentity: values.showIdentity,
+    };
 
-    setUploading(true);
-    setUploadProgress(5);
-
-    try {
-      const result = await new Promise<{
-        ok: boolean;
-        status: number;
-        json: {
-          resourceId?: string;
-          allowDownload?: boolean;
-          showIdentity?: boolean;
-          error?: string;
-          fieldErrors?: Record<string, string[]>;
+    const parseJsonSafely = async (res: Response) => {
+      const text = await res.text();
+      if (!text) return {};
+      try {
+        return JSON.parse(text) as Record<string, unknown>;
+      } catch {
+        const snippet = text.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 140);
+        return {
+          error:
+            res.status === 413
+              ? `File exceeds the server upload limit (HTTP 413).`
+              : `Server returned HTTP ${res.status}${snippet ? `: ${snippet}` : '.'}`,
         };
-      }>((resolve, reject) => {
+      }
+    };
+
+    const uploadViaSignedUrl = (
+      signedUrl: string,
+      file: File,
+      contentType: string,
+      startPct: number,
+      endPct: number,
+    ) =>
+      new Promise<void>((resolve, reject) => {
         const xhr = new XMLHttpRequest();
-        xhr.open('POST', '/api/resources/upload');
-        xhr.timeout = 120000;
+        xhr.open('PUT', signedUrl);
+        xhr.timeout = 180000;
+        xhr.setRequestHeader('Content-Type', contentType);
+        xhr.setRequestHeader('x-upsert', 'false');
+        xhr.setRequestHeader('cache-control', 'max-age=3600');
 
         xhr.upload.onprogress = (event) => {
-          if (event.lengthComputable) {
-            const pct = Math.min(95, Math.round((event.loaded / event.total) * 95));
-            setUploadProgress(pct);
+          if (event.lengthComputable && event.total > 0) {
+            const ratio = Math.min(1, event.loaded / event.total);
+            setUploadProgress(Math.round(startPct + ratio * (endPct - startPct)));
           }
         };
 
         xhr.onload = () => {
-          setUploadProgress(100);
-          try {
-            const parsed = JSON.parse(xhr.responseText || '{}');
-            resolve({ ok: xhr.status >= 200 && xhr.status < 300, status: xhr.status, json: parsed });
-          } catch {
-            resolve({
-              ok: false,
-              status: xhr.status,
-              json: { error: 'Unexpected server response during upload.' },
-            });
+          if (xhr.status >= 200 && xhr.status < 300) {
+            resolve();
+            return;
           }
+          let detail = '';
+          try {
+            const parsed = JSON.parse(xhr.responseText || '{}') as {
+              message?: string;
+              error?: string;
+            };
+            detail = parsed.message || parsed.error || '';
+          } catch {
+            detail = (xhr.responseText || '')
+              .replace(/<[^>]+>/g, ' ')
+              .replace(/\s+/g, ' ')
+              .trim()
+              .slice(0, 160);
+          }
+          reject(
+            new Error(
+              detail
+                ? `Storage upload failed (HTTP ${xhr.status}): ${detail}`
+                : `Storage upload failed with HTTP ${xhr.status}. Please retry.`,
+            ),
+          );
         };
 
         xhr.ontimeout = () =>
-          reject(new Error('Upload timed out after 120 seconds. Please retry on a stable connection.'));
+          reject(new Error('Upload timed out after 180 seconds. Please retry on a stable connection.'));
         xhr.onabort = () => reject(new Error('Upload was cancelled.'));
-        xhr.onerror = () => reject(new Error('Network error while uploading file. Please retry.'));
-        xhr.send(body);
+        xhr.onerror = () =>
+          reject(new Error('Network error while uploading directly to secure storage. Please retry.'));
+        xhr.send(file);
       });
 
-      if (!result.ok) {
-        if (result.json.fieldErrors) {
-          for (const [k, msgs] of Object.entries(result.json.fieldErrors)) {
+    submittingRef.current = true;
+    setUploading(true);
+    setUploadStage('Initializing secure upload...');
+    setUploadProgress(5);
+
+    try {
+      // Step 1: Validate metadata & obtain scoped single-use signed upload URL(s)
+      const initRes = await fetch('/api/resources/upload/init', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          metadata: metadataPayload,
+          file: {
+            name: selectedFile.name,
+            size: selectedFile.size,
+            type: selectedFile.type,
+          },
+          coverImage: selectedCover
+            ? {
+                name: selectedCover.name,
+                size: selectedCover.size,
+                type: selectedCover.type,
+              }
+            : null,
+        }),
+      });
+
+      const initJson = (await parseJsonSafely(initRes)) as {
+        resourceId?: string;
+        docObjectPath?: string;
+        docSignedUrl?: string;
+        docMimeType?: string;
+        coverObjectPath?: string | null;
+        coverSignedUrl?: string | null;
+        coverMimeType?: string | null;
+        error?: string;
+        fieldErrors?: Record<string, string[]>;
+      };
+
+      if (!initRes.ok || !initJson.resourceId || !initJson.docSignedUrl || !initJson.docObjectPath) {
+        if (initJson.fieldErrors) {
+          for (const [k, msgs] of Object.entries(initJson.fieldErrors)) {
             if (msgs?.[0]) {
               setError(k as keyof ResourceMetadataInput, { message: msgs[0] });
             }
           }
         }
-        setSubmitError(result.json.error || 'Could not upload resource.');
-        setUploading(false);
-        setUploadProgress(0);
-        return;
+        throw new Error(initJson.error || `Could not initialize upload (HTTP ${initRes.status}).`);
       }
 
-      setUploadedResult({
-        resourceId: result.json.resourceId || '',
-        title: values.title,
-        allowDownload: result.json.allowDownload ?? values.allowDownload,
-        showIdentity: result.json.showIdentity ?? values.showIdentity,
+      // Step 2: Upload raw bytes directly to private Supabase Storage (no 4.5 MB proxy limit)
+      setUploadStage('Uploading file to private storage...');
+      setUploadProgress(10);
+      await uploadViaSignedUrl(
+        initJson.docSignedUrl,
+        selectedFile,
+        initJson.docMimeType || selectedFile.type || 'application/octet-stream',
+        10,
+        initJson.coverSignedUrl && selectedCover ? 74 : 85,
+      );
+
+      if (initJson.coverSignedUrl && initJson.coverObjectPath && selectedCover) {
+        setUploadStage('Uploading cover thumbnail...');
+        await uploadViaSignedUrl(
+          initJson.coverSignedUrl,
+          selectedCover,
+          initJson.coverMimeType || selectedCover.type || 'image/jpeg',
+          74,
+          86,
+        );
+      }
+
+      // Step 3: Server verifies integrity (magic bytes, SHA-256, duplicate check) & saves DB row
+      setUploadStage('Verifying file integrity & saving record...');
+      setUploadProgress(90);
+
+      const completeRes = await fetch('/api/resources/upload/complete', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          resourceId: initJson.resourceId,
+          docObjectPath: initJson.docObjectPath,
+          docOriginalName: selectedFile.name,
+          coverObjectPath: initJson.coverObjectPath ?? null,
+          coverOriginalName: selectedCover?.name ?? null,
+          metadata: metadataPayload,
+        }),
       });
-      setUploading(false);
+
+      const completeJson = (await parseJsonSafely(completeRes)) as {
+        resourceId?: string;
+        status?: 'pending_review' | 'approved';
+        allowDownload?: boolean;
+        showIdentity?: boolean;
+        error?: string;
+        fieldErrors?: Record<string, string[]>;
+      };
+
+      if (!completeRes.ok) {
+        if (completeJson.fieldErrors) {
+          for (const [k, msgs] of Object.entries(completeJson.fieldErrors)) {
+            if (msgs?.[0]) {
+              setError(k as keyof ResourceMetadataInput, { message: msgs[0] });
+            }
+          }
+        }
+        throw new Error(
+          completeJson.error || `Could not finalize upload (HTTP ${completeRes.status}).`,
+        );
+      }
+
+      setUploadProgress(100);
+      setUploadedResult({
+        resourceId: completeJson.resourceId || initJson.resourceId,
+        title: values.title,
+        status: completeJson.status === 'approved' ? 'approved' : 'pending_review',
+        allowDownload: completeJson.allowDownload ?? values.allowDownload,
+        showIdentity: completeJson.showIdentity ?? values.showIdentity,
+      });
     } catch (err) {
       setSubmitError(
         err instanceof Error
           ? err.message
           : 'Network failure while uploading file. Please retry.',
       );
-      setUploading(false);
       setUploadProgress(0);
+    } finally {
+      submittingRef.current = false;
+      setUploading(false);
     }
   };
 
@@ -331,15 +458,18 @@ export function ResourceUploadForm({
           <CheckCircle2 className="h-6 w-6" aria-hidden="true" />
         </div>
         <p className="mt-5 font-mono text-[11px] tracking-[0.18em] uppercase text-[var(--accent)]">
-          Status: Pending Review
+          Status: {uploadedResult.status === 'approved' ? 'Published' : 'Pending Review'}
         </p>
         <h2 className="mt-2 font-serif text-3xl font-medium text-[var(--text-primary)]">
-          Submission received for moderation
+          {uploadedResult.status === 'approved'
+            ? 'Resource uploaded and published'
+            : 'Submission received for moderation'}
         </h2>
         <p className="mt-3 max-w-xl text-sm leading-relaxed text-[var(--text-secondary)]">
           <span className="font-semibold text-[var(--text-primary)]">“{uploadedResult.title}”</span>{' '}
-          has been securely stored in private academic storage. Moderators and administrators will
-          review your submission before it becomes publicly discoverable.
+          {uploadedResult.status === 'approved'
+            ? 'has been verified and published directly to the Study Hub.'
+            : 'has been securely stored in private academic storage. Moderators and administrators will review your submission before it becomes publicly discoverable.'}
         </p>
 
         <div className="mt-5 flex flex-wrap gap-2">
@@ -415,7 +545,17 @@ export function ResourceUploadForm({
           </div>
         )}
 
-        <form onSubmit={handleSubmit(onSubmit)} noValidate className="mt-6 space-y-8">
+        <form
+          onSubmit={(e) => {
+            if (submittingRef.current) {
+              e.preventDefault();
+              return;
+            }
+            void handleSubmit(onSubmit)(e);
+          }}
+          noValidate
+          className="mt-6 space-y-8"
+        >
           {/* 1. Drag & Drop Primary File Upload */}
           <div>
             <label className="block text-xs font-semibold tracking-wide uppercase text-[var(--text-primary)]">
@@ -969,7 +1109,7 @@ export function ResourceUploadForm({
               <div className="flex items-center justify-between text-xs">
                 <span className="inline-flex items-center gap-2 font-mono uppercase text-[var(--text-secondary)]">
                   <Loader2 className="h-3.5 w-3.5 animate-spin text-[var(--accent)]" aria-hidden="true" />
-                  <span>Validating & Storing Privately...</span>
+                  <span>{uploadStage}</span>
                 </span>
                 <span className="font-mono font-semibold text-[var(--accent)]">
                   {uploadProgress}%

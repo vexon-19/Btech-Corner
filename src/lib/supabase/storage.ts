@@ -2,6 +2,30 @@ import { createClient } from '@supabase/supabase-js';
 import { getSupabaseConfig } from '@/lib/supabase/config';
 
 export const RESOURCES_BUCKET = 'academic-resources';
+export const RESOURCE_ALLOWED_MIME_TYPES = [
+  'application/pdf',
+  'application/vnd.ms-powerpoint',
+  'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+  'application/msword',
+  'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  'application/vnd.ms-excel',
+  'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+  'text/plain',
+  'text/csv',
+  'application/csv',
+  'image/png',
+  'image/jpeg',
+  'image/webp',
+];
+
+export function sanitizeStorageSegment(raw: string | null | undefined, fallback = 'general'): string {
+  const cleaned = (raw || '')
+    .trim()
+    .replace(/[^a-zA-Z0-9_-]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 64);
+  return cleaned || fallback;
+}
 export const AVATARS_BUCKET = 'profile-avatars';
 export const BUG_ATTACHMENTS_BUCKET = 'bug-report-attachments';
 export const TEAMS_MEDIA_BUCKET = 'teams-projects-media';
@@ -39,11 +63,17 @@ export async function ensureResourcesBucket(maxSizeMb = 25): Promise<{ ok: boole
 
   const existing = buckets?.find((b) => b.id === RESOURCES_BUCKET || b.name === RESOURCES_BUCKET);
   if (existing) {
-    // Keep bucket limit synced when platform_settings raises or lowers max_upload_mb
-    if (typeof existing.file_size_limit === 'number' && existing.file_size_limit !== limitBytes) {
+    const existingMimes = Array.isArray(existing.allowed_mime_types)
+      ? existing.allowed_mime_types
+      : [];
+    const missingMime = RESOURCE_ALLOWED_MIME_TYPES.some((m) => !existingMimes.includes(m));
+    const sizeChanged =
+      typeof existing.file_size_limit === 'number' && existing.file_size_limit !== limitBytes;
+    if (sizeChanged || missingMime || existing.public) {
       await client.storage.updateBucket(RESOURCES_BUCKET, {
         public: false,
         fileSizeLimit: limitBytes,
+        allowedMimeTypes: RESOURCE_ALLOWED_MIME_TYPES,
       });
     }
     return { ok: true };
@@ -52,21 +82,7 @@ export async function ensureResourcesBucket(maxSizeMb = 25): Promise<{ ok: boole
   const { error: createError } = await client.storage.createBucket(RESOURCES_BUCKET, {
     public: false,
     fileSizeLimit: limitBytes,
-    allowedMimeTypes: [
-      'application/pdf',
-      'application/vnd.ms-powerpoint',
-      'application/vnd.openxmlformats-officedocument.presentationml.presentation',
-      'application/msword',
-      'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-      'application/vnd.ms-excel',
-      'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-      'text/plain',
-      'text/csv',
-      'application/csv',
-      'image/png',
-      'image/jpeg',
-      'image/webp',
-    ],
+    allowedMimeTypes: RESOURCE_ALLOWED_MIME_TYPES,
   });
 
   if (createError) {
@@ -74,6 +90,41 @@ export async function ensureResourcesBucket(maxSizeMb = 25): Promise<{ ok: boole
   }
 
   return { ok: true };
+}
+
+export async function createPrivateResourceSignedUploadUrl(
+  objectPath: string,
+  maxSizeMb = 25,
+): Promise<
+  { ok: true; signedUrl: string; token: string; path: string } | { ok: false; error: string }
+> {
+  const client = getStorageAdminClient();
+  if (!client) {
+    return { ok: false, error: 'Storage service is not configured.' };
+  }
+
+  const bucketReady = await ensureResourcesBucket(maxSizeMb);
+  if (!bucketReady.ok) {
+    return { ok: false, error: bucketReady.error || 'Could not verify private storage bucket.' };
+  }
+
+  const { data, error } = await client.storage
+    .from(RESOURCES_BUCKET)
+    .createSignedUploadUrl(objectPath, { upsert: false });
+
+  if (error || !data?.signedUrl) {
+    return {
+      ok: false,
+      error: error?.message || 'Could not initialize direct private storage upload.',
+    };
+  }
+
+  return {
+    ok: true,
+    signedUrl: data.signedUrl,
+    token: data.token,
+    path: data.path,
+  };
 }
 
 export async function uploadPrivateResourceObject(

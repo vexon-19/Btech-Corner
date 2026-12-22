@@ -2,6 +2,7 @@
 
 import { createBrowserClient } from '@supabase/ssr';
 import type { SupabaseClient } from '@supabase/supabase-js';
+import { sanitizeInternalRedirectPath } from '@/lib/safe-redirect';
 import { OAUTH_NEXT_COOKIE } from '@/lib/supabase/oauth-constants';
 
 let browserClient: SupabaseClient | null = null;
@@ -26,6 +27,8 @@ export function createBrowserSupabaseClient(): SupabaseClient {
 
 export function setOAuthNextCookie(nextPath?: string) {
   if (typeof document === 'undefined') return;
-  if (!nextPath || !nextPath.startsWith('/') || nextPath.startsWith('//')) return;
-  document.cookie = `${OAUTH_NEXT_COOKIE}=${encodeURIComponent(nextPath)}; path=/; max-age=600; samesite=lax`;
+  const safeNext = sanitizeInternalRedirectPath(nextPath, '');
+  if (!safeNext) return;
+  const secureAttr = window.location.protocol === 'https:' ? '; secure' : '';
+  document.cookie = `${OAUTH_NEXT_COOKIE}=${encodeURIComponent(safeNext)}; path=/; max-age=600; samesite=lax${secureAttr}`;
 }

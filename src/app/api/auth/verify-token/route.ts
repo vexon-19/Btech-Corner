@@ -1,5 +1,7 @@
 import { NextResponse } from 'next/server';
 import type { UserRole } from '@/types/auth';
+import { sanitizeInternalRedirectPath } from '@/lib/safe-redirect';
+import { resolveSuspensionExpiryIfNeeded } from '@/lib/security-monitor';
 import { isSupabaseAdminConfigured, isSupabaseConfigured } from '@/lib/supabase/config';
 import { getRoleRedirectPath, setSessionCookies } from '@/lib/supabase/cookies';
 import {
@@ -7,6 +9,13 @@ import {
   supabaseRestRequest,
   type SupabaseAuthSession,
 } from '@/lib/supabase/rest';
+
+interface VerifyProfileRow {
+  role: UserRole;
+  is_suspended?: boolean;
+  suspension_reason?: string | null;
+  suspended_until?: string | null;
+}
 
 export async function POST(request: Request) {
   if (!isSupabaseConfigured()) {
@@ -53,10 +62,16 @@ export async function POST(request: Request) {
     });
   }
 
-  const profileRes = await supabaseRestRequest<{ role: UserRole }[]>(
-    `/profiles?id=eq.${encodeURIComponent(userId)}&select=role`,
-    { accessToken: session.access_token },
+  let profileRes = await supabaseRestRequest<VerifyProfileRow[]>(
+    `/profiles?id=eq.${encodeURIComponent(userId)}&select=role,is_suspended,suspension_reason,suspended_until`,
+    { accessToken: session.access_token, expectedErrorCodes: ['42703', 'PGRST204'] },
   );
+  if (profileRes.error && (profileRes.code === '42703' || profileRes.code === 'PGRST204')) {
+    profileRes = await supabaseRestRequest<VerifyProfileRow[]>(
+      `/profiles?id=eq.${encodeURIComponent(userId)}&select=role,is_suspended`,
+      { accessToken: session.access_token },
+    );
+  }
 
   if (profileRes.error) {
     if (process.env.NODE_ENV === 'development') {
@@ -75,14 +90,32 @@ export async function POST(request: Request) {
 
   const profile = profileRes.data?.[0];
 
+  if (body.type !== 'recovery' && profile?.is_suspended) {
+    const restored = await resolveSuspensionExpiryIfNeeded({
+      userId,
+      isSuspended: profile.is_suspended,
+      suspendedUntil: profile.suspended_until ?? null,
+      reason: profile.suspension_reason ?? null,
+    });
+    if (!restored) {
+      return NextResponse.json(
+        {
+          code: 'SUSPENDED',
+          error: profile.suspension_reason
+            ? `Account suspended: ${profile.suspension_reason}.`
+            : 'This account has been suspended by an administrator.',
+        },
+        { status: 403 },
+      );
+    }
+  }
+
   const safeNext =
     body.type === 'recovery'
       ? '/reset-password'
       : !profile
         ? '/onboarding'
-        : body.next && body.next.startsWith('/') && !body.next.startsWith('//')
-          ? body.next
-          : getRoleRedirectPath(profile.role);
+        : sanitizeInternalRedirectPath(body.next, getRoleRedirectPath(profile.role));
 
   const response = NextResponse.json({
     success: true,

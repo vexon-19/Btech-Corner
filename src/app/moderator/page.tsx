@@ -22,6 +22,9 @@ export default async function ModeratorDashboardPage() {
   }
   const ctx = sessionState.context;
 
+  if (ctx.profile.isSuspended || !ctx.profile.emailVerified) {
+    redirect('/dashboard');
+  }
   if (!isStaffRole(ctx.profile.role)) {
     redirect('/dashboard');
   }

@@ -227,22 +227,29 @@ function getFileExtension(filename: string): string {
   return parts.length > 1 ? parts[parts.length - 1] : '';
 }
 
-async function validateAgainstSpecs(
-  file: File,
+export interface ValidatedUploadMetadata {
+  extension: string;
+  mimeType: string;
+  sizeBytes: number;
+  originalName: string;
+}
+
+function validateMetadataAgainstSpecs(
+  meta: { name: string; size: number; type?: string },
   specs: AllowedFormatSpec[],
   maxBytes: number,
   label: string,
-): Promise<{ ok: true; file: ValidatedUploadFile } | { ok: false; error: string }> {
-  if (!file || file.size === 0) {
+): { ok: true; meta: ValidatedUploadMetadata } | { ok: false; error: string } {
+  if (!meta || !Number.isFinite(meta.size) || meta.size <= 0) {
     return { ok: false, error: `${label} cannot be empty.` };
   }
 
-  if (file.size > maxBytes) {
+  if (meta.size > maxBytes) {
     const limitMb = Math.round(maxBytes / (1024 * 1024));
     return { ok: false, error: `${label} exceeds the ${limitMb} MB size limit.` };
   }
 
-  const ext = getFileExtension(file.name);
+  const ext = getFileExtension(meta.name || '');
   const matchingSpec = specs.find((spec) => spec.extensions.includes(ext));
   if (!matchingSpec) {
     return {
@@ -251,15 +258,49 @@ async function validateAgainstSpecs(
     };
   }
 
-  if (file.type && !matchingSpec.mimeTypes.includes(file.type.toLowerCase())) {
+  const cleanType = (meta.type || '').trim().toLowerCase();
+  if (cleanType && !matchingSpec.mimeTypes.includes(cleanType)) {
     return {
       ok: false,
-      error: `${label} MIME type (${file.type}) does not match file extension .${ext}.`,
+      error: `${label} MIME type (${meta.type}) does not match file extension .${ext}.`,
     };
   }
 
-  const arrayBuffer = await file.arrayBuffer();
-  const buffer = Buffer.from(arrayBuffer);
+  return {
+    ok: true,
+    meta: {
+      extension: ext,
+      mimeType: matchingSpec.canonicalMime,
+      sizeBytes: Math.round(meta.size),
+      originalName: meta.name,
+    },
+  };
+}
+
+function validateBufferAgainstSpecs(
+  buffer: Buffer,
+  filename: string,
+  specs: AllowedFormatSpec[],
+  maxBytes: number,
+  label: string,
+): { ok: true; file: ValidatedUploadFile } | { ok: false; error: string } {
+  if (!buffer || buffer.length === 0) {
+    return { ok: false, error: `${label} cannot be empty.` };
+  }
+
+  if (buffer.length > maxBytes) {
+    const limitMb = Math.round(maxBytes / (1024 * 1024));
+    return { ok: false, error: `${label} exceeds the ${limitMb} MB size limit.` };
+  }
+
+  const ext = getFileExtension(filename);
+  const matchingSpec = specs.find((spec) => spec.extensions.includes(ext));
+  if (!matchingSpec) {
+    return {
+      ok: false,
+      error: `Unsupported ${label.toLowerCase()} format (.${ext || 'unknown'}). Allowed: ${specs.flatMap((s) => s.extensions).join(', ').toUpperCase()}.`,
+    };
+  }
 
   if (!matchingSpec.matchesMagic(buffer)) {
     return {
@@ -278,9 +319,53 @@ async function validateAgainstSpecs(
       mimeType: matchingSpec.canonicalMime,
       sizeBytes: buffer.length,
       sha256,
-      originalName: file.name,
+      originalName: filename,
     },
   };
+}
+
+async function validateAgainstSpecs(
+  file: File,
+  specs: AllowedFormatSpec[],
+  maxBytes: number,
+  label: string,
+): Promise<{ ok: true; file: ValidatedUploadFile } | { ok: false; error: string }> {
+  const metaCheck = validateMetadataAgainstSpecs(
+    { name: file?.name || '', size: file?.size || 0, type: file?.type || '' },
+    specs,
+    maxBytes,
+    label,
+  );
+  if (!metaCheck.ok) {
+    return metaCheck;
+  }
+
+  const arrayBuffer = await file.arrayBuffer();
+  const buffer = Buffer.from(arrayBuffer);
+  return validateBufferAgainstSpecs(buffer, file.name, specs, maxBytes, label);
+}
+
+export function validateDocumentMetadata(
+  meta: { name: string; size: number; type?: string },
+  maxBytes = MAX_DOCUMENT_BYTES,
+) {
+  return validateMetadataAgainstSpecs(meta, DOCUMENT_FORMATS, maxBytes, 'Resource file');
+}
+
+export function validateCoverMetadata(meta: { name: string; size: number; type?: string }) {
+  return validateMetadataAgainstSpecs(meta, COVER_IMAGE_FORMATS, MAX_COVER_BYTES, 'Cover image');
+}
+
+export function validateDocumentBuffer(
+  buffer: Buffer,
+  filename: string,
+  maxBytes = MAX_DOCUMENT_BYTES,
+) {
+  return validateBufferAgainstSpecs(buffer, filename, DOCUMENT_FORMATS, maxBytes, 'Resource file');
+}
+
+export function validateCoverBuffer(buffer: Buffer, filename: string) {
+  return validateBufferAgainstSpecs(buffer, filename, COVER_IMAGE_FORMATS, MAX_COVER_BYTES, 'Cover image');
 }
 
 export async function validateDocumentFile(file: File, maxBytes = MAX_DOCUMENT_BYTES) {
