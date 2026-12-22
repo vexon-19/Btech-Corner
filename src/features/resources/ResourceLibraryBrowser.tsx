@@ -23,6 +23,7 @@ import {
 } from 'lucide-react';
 import { PopIn } from '@/components/ui/MotionPrimitives';
 import { IdentityBadge } from '@/components/ui/IdentityBadge';
+import { deduplicateBranches } from '@/lib/branch-utils';
 import { RESOURCE_TYPES } from '@/lib/validations/resource';
 import type { AcademicCatalog } from '@/types/auth';
 import type {
@@ -103,10 +104,11 @@ export function ResourceLibraryBrowser({
 
   const availableBranches = useMemo(
     () =>
-      collegeId
-        ? catalog.branches.filter((b) => b.collegeId === collegeId)
-        : catalog.branches,
-    [catalog.branches, collegeId],
+      deduplicateBranches(catalog.branches, {
+        collegeId: collegeId || undefined,
+        preferredCollegeId: studentContext?.collegeId || undefined,
+      }),
+    [catalog.branches, collegeId, studentContext?.collegeId],
   );
 
   const activeFilterCount = useMemo(() => {

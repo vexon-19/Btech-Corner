@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 import { AdminConfirmModal } from '@/components/admin/AdminConfirmModal';
 import { LiquidButton } from '@/components/ui/LiquidButton';
+import { deduplicateBranches } from '@/lib/branch-utils';
 import { cn } from '@/lib/utils';
 import type { AdminAnnouncementItem } from '@/types/admin';
 import type { BranchOption, SemesterOption } from '@/types/auth';
@@ -337,9 +338,9 @@ export function AdminAnnouncementsView({
                 className="liquid-input px-3 py-2.5 text-xs"
               >
                 <option value="">Platform-wide (All Branches)</option>
-                {branches.map((b) => (
-                  <option key={b.id} value={b.id}>
-                    {b.shortName} — {b.name}
+                {deduplicateBranches(branches).map((b) => (
+                  <option key={b.key} value={b.id}>
+                    {b.name}
                   </option>
                 ))}
               </select>

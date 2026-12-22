@@ -14,6 +14,7 @@ import { AdminConfirmModal } from '@/components/admin/AdminConfirmModal';
 import { LiquidButton } from '@/components/ui/LiquidButton';
 import { IdentityBadge } from '@/components/ui/IdentityBadge';
 import { VerifiedRepBadge } from '@/components/ui/VerifiedRepBadge';
+import { deduplicateBranches } from '@/lib/branch-utils';
 import {
   DEFAULT_REP_PERMISSIONS,
   normalizeRepPermissions,
@@ -391,8 +392,17 @@ export function AdminRepresentativesClient() {
           </select>
           <select value={branchFilter} onChange={(e) => setBranchFilter(e.target.value)} className="liquid-input h-9 px-3 text-xs">
             <option value="">All Branches</option>
-            {branches.map((b) => (
-              <option key={b.id} value={b.id}>{b.name}</option>
+            {deduplicateBranches(
+              branches.map((b) => ({
+                id: b.id,
+                name: b.name,
+                shortName: b.short_name,
+                collegeId: b.college_id,
+              })),
+            ).map((b) => (
+              <option key={b.key} value={b.id}>
+                {b.name}
+              </option>
             ))}
           </select>
           <select value={roleFilter} onChange={(e) => setRoleFilter(e.target.value)} className="liquid-input h-9 px-3 text-xs">

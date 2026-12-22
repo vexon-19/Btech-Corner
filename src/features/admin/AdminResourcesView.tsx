@@ -27,6 +27,7 @@ import {
 } from 'lucide-react';
 import { AdminConfirmModal } from '@/components/admin/AdminConfirmModal';
 import { LiquidButton } from '@/components/ui/LiquidButton';
+import { deduplicateBranches } from '@/lib/branch-utils';
 import { cn } from '@/lib/utils';
 import type { AdminResourceListItem } from '@/types/admin';
 import type { BranchOption } from '@/types/auth';
@@ -122,14 +123,21 @@ export function AdminResourcesView({
     };
   }, [resources]);
 
+  const uniqueBranches = useMemo(() => deduplicateBranches(branches), [branches]);
+  const branchFilterMap = useMemo(
+    () => new Map(uniqueBranches.map((b) => [b.key, new Set(b.branchIds)])),
+    [uniqueBranches]
+  );
+
   const filtered = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
+    const allowedBranchIds = branchFilter ? branchFilterMap.get(branchFilter) : null;
     return resources.filter((item) => {
       if (activeTab === 'pending' && item.status !== 'pending_review') return false;
       if (activeTab === 'approved' && item.status !== 'approved') return false;
       if (activeTab === 'rejected' && item.status !== 'rejected') return false;
       if (activeTab === 'reported' && item.reportCount === 0) return false;
-      if (branchFilter && item.branchId !== branchFilter) return false;
+      if (allowedBranchIds && !allowedBranchIds.has(item.branchId)) return false;
       if (visibilityFilter === 'specific' && item.isCollegeWide) return false;
       if (visibilityFilter === 'college_wide' && !item.isCollegeWide) return false;
       if (duplicatesOnly && item.duplicateGroupCount <= 1) return false;
@@ -144,7 +152,7 @@ export function AdminResourcesView({
       }
       return true;
     });
-  }, [activeTab, branchFilter, duplicatesOnly, resources, searchQuery, visibilityFilter]);
+  }, [activeTab, branchFilter, branchFilterMap, duplicatesOnly, resources, searchQuery, visibilityFilter]);
 
   const openModal = (
     resource: AdminResourceListItem,
@@ -410,9 +418,9 @@ export function AdminResourcesView({
             className="liquid-input py-2 px-3 text-xs"
           >
             <option value="">All Branches</option>
-            {branches.map((branch) => (
-              <option key={branch.id} value={branch.id}>
-                {branch.shortName} — {branch.name}
+            {uniqueBranches.map((branch) => (
+              <option key={branch.key} value={branch.key}>
+                {branch.name}
               </option>
             ))}
           </select>

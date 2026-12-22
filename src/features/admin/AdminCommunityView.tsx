@@ -14,6 +14,7 @@ import {
   X,
 } from 'lucide-react';
 import { AdminConfirmModal } from '@/components/admin/AdminConfirmModal';
+import { deduplicateBranches } from '@/lib/branch-utils';
 import { cn } from '@/lib/utils';
 import type {
   AdminCommentListItem,
@@ -69,10 +70,17 @@ export function AdminCommunityView({
     null
   );
 
+  const uniqueBranches = useMemo(() => deduplicateBranches(branches), [branches]);
+  const branchFilterMap = useMemo(
+    () => new Map(uniqueBranches.map((b) => [b.key, new Set(b.branchIds)])),
+    [uniqueBranches]
+  );
+
   const filteredDiscussions = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
+    const allowedBranchIds = branchFilter ? branchFilterMap.get(branchFilter) : null;
     return discussions.filter((d) => {
-      if (branchFilter && d.branchId !== branchFilter) return false;
+      if (allowedBranchIds && (!d.branchId || !allowedBranchIds.has(d.branchId))) return false;
       if (postKindFilter && d.postKind !== postKindFilter) return false;
       if (visibilityFilter === 'pinned' && !d.isPinned) return false;
       if (visibilityFilter === 'hidden' && !d.isHidden) return false;
@@ -86,7 +94,7 @@ export function AdminCommunityView({
       }
       return true;
     });
-  }, [branchFilter, discussions, postKindFilter, searchQuery, visibilityFilter]);
+  }, [branchFilter, branchFilterMap, discussions, postKindFilter, searchQuery, visibilityFilter]);
 
   const filteredComments = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -293,9 +301,9 @@ export function AdminCommunityView({
                 className="liquid-input py-2 px-3 text-xs"
               >
                 <option value="">All Branches</option>
-                {branches.map((branch) => (
-                  <option key={branch.id} value={branch.id}>
-                    {branch.shortName} — {branch.name}
+                {uniqueBranches.map((branch) => (
+                  <option key={branch.key} value={branch.key}>
+                    {branch.name}
                   </option>
                 ))}
               </select>

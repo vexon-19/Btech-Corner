@@ -21,6 +21,7 @@ import { LiquidLinkButton } from '@/components/ui/LiquidButton';
 import { PopIn, StaggerContainer, StaggerItem } from '@/components/ui/MotionPrimitives';
 import { UserAvatar } from '@/components/ui/UserAvatar';
 import { IdentityBadge } from '@/components/ui/IdentityBadge';
+import { deduplicateBranches } from '@/lib/branch-utils';
 import { cn } from '@/lib/utils';
 import type { AcademicCatalog } from '@/types/auth';
 import type {
@@ -149,8 +150,8 @@ export function ContributorLeaderboardView({
               className="liquid-input h-10 w-full px-3 text-xs sm:w-52"
             >
               <option value="">All Branches</option>
-              {catalog.branches.map((b) => (
-                <option key={b.id} value={b.id}>
+              {deduplicateBranches(catalog.branches).map((b) => (
+                <option key={b.key} value={b.id}>
                   {b.name}
                 </option>
               ))}

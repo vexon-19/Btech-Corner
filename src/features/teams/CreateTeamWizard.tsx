@@ -20,6 +20,7 @@ import {
 } from 'lucide-react';
 import { LiquidButton } from '@/components/ui/LiquidButton';
 import { UserAvatar } from '@/components/ui/UserAvatar';
+import { deduplicateBranches } from '@/lib/branch-utils';
 import { PROJECT_CATEGORIES, normalizeTeamUsername } from '@/lib/validations/teams';
 import { cn } from '@/lib/utils';
 import type { AcademicCatalog, AuthenticatedContext } from '@/types/auth';
@@ -138,8 +139,11 @@ export function CreateTeamWizard({
 
   const availableBranches = useMemo(
     () =>
-      collegeId ? catalog.branches.filter((b) => b.collegeId === collegeId) : catalog.branches,
-    [catalog.branches, collegeId],
+      deduplicateBranches(catalog.branches, {
+        collegeId: collegeId || undefined,
+        preferredCollegeId: authContext.college.id || undefined,
+      }),
+    [catalog.branches, collegeId, authContext.college.id],
   );
 
   const selectedBranchName =

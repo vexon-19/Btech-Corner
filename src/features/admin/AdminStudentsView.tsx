@@ -21,6 +21,7 @@ import {
 import { AdminConfirmModal } from '@/components/admin/AdminConfirmModal';
 import { IdentityBadge } from '@/components/ui/IdentityBadge';
 import { UserAvatar } from '@/components/ui/UserAvatar';
+import { deduplicateBranches } from '@/lib/branch-utils';
 import { cn } from '@/lib/utils';
 import type { AdminStudentDetailData, AdminStudentListItem } from '@/types/admin';
 import type { BranchOption, SemesterOption } from '@/types/auth';
@@ -89,10 +90,18 @@ export function AdminStudentsView({
   const [modalError, setModalError] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
 
+  const uniqueBranches = useMemo(() => deduplicateBranches(branches), [branches]);
+  const branchFilterMap = useMemo(
+    () => new Map(uniqueBranches.map((b) => [b.key, b])),
+    [uniqueBranches]
+  );
+
   const filtered = useMemo(() => {
     const search = q.trim().toLowerCase();
+    const selectedGroup = branchId ? branchFilterMap.get(branchId) : null;
+    const allowedIds = selectedGroup ? new Set(selectedGroup.branchIds) : null;
     return students.filter((s) => {
-      if (branchId && s.branchId !== branchId) return false;
+      if (allowedIds && !allowedIds.has(s.branchId)) return false;
       if (semesterId && String(s.semesterId) !== semesterId) return false;
       if (statusFilter === 'active' && (s.isSuspended || !s.emailVerified)) return false;
       if (statusFilter === 'suspended' && !s.isSuspended) return false;
@@ -105,16 +114,17 @@ export function AdminStudentsView({
       }
       return true;
     });
-  }, [branchId, q, semesterId, statusFilter, students]);
+  }, [branchFilterMap, branchId, q, semesterId, statusFilter, students]);
 
   const exportUrl = useMemo(() => {
     const params = new URLSearchParams({ export: 'csv' });
     if (q.trim()) params.set('q', q.trim());
-    if (branchId) params.set('branchId', branchId);
+    const selectedGroup = branchId ? branchFilterMap.get(branchId) : null;
+    if (selectedGroup) params.set('branchId', selectedGroup.id);
     if (semesterId) params.set('semesterId', semesterId);
     if (statusFilter !== 'all') params.set('status', statusFilter);
     return `/api/admin/students?${params.toString()}`;
-  }, [branchId, q, semesterId, statusFilter]);
+  }, [branchFilterMap, branchId, q, semesterId, statusFilter]);
 
   const openDetail = async (userId: string) => {
     setDetailOpen(true);
@@ -279,8 +289,8 @@ export function AdminStudentsView({
           className="liquid-input h-10 px-3 text-xs"
         >
           <option value="">All Branches</option>
-          {branches.map((b) => (
-            <option key={b.id} value={b.id}>
+          {uniqueBranches.map((b) => (
+            <option key={b.key} value={b.key}>
               {b.name}
             </option>
           ))}
