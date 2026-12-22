@@ -1,21 +1,65 @@
 import { NextResponse } from 'next/server';
 import { getActiveRepAssignment } from '@/lib/college-reps';
-import { AUTH_NO_STORE_HEADERS } from '@/lib/supabase/cookies';
-import { getAuthSessionState, getRoleRedirectPath } from '@/lib/supabase/session';
+import {
+  AUTH_NO_STORE_HEADERS,
+  buildSyncedSsrCookies,
+  clearAllAuthCookies,
+  setSessionCookies,
+  shouldUseSecureCookie,
+} from '@/lib/supabase/cookies';
+import {
+  getAuthSessionState,
+  getRoleRedirectPath,
+  resolveServerAuthUserDetailed,
+} from '@/lib/supabase/session';
 
 export const dynamic = 'force-dynamic';
 
-export async function GET() {
-  const state = await getAuthSessionState();
-  if (state.status === 'unauthenticated') {
+export async function GET(request: Request) {
+  const { resolution, cookies: allCookies, rememberMe } = await resolveServerAuthUserDetailed();
+  const secure = shouldUseSecureCookie(request);
+
+  if (resolution.status === 'transient_error') {
     return NextResponse.json(
-      { isAuthenticated: false, needsOnboarding: false },
-      { headers: AUTH_NO_STORE_HEADERS },
+      { error: 'Temporarily unable to verify session.' },
+      { status: 503, headers: AUTH_NO_STORE_HEADERS },
     );
   }
 
+  if (resolution.status !== 'authenticated') {
+    const res = NextResponse.json(
+      { isAuthenticated: false, needsOnboarding: false },
+      { headers: AUTH_NO_STORE_HEADERS },
+    );
+    if (resolution.status === 'invalid') {
+      clearAllAuthCookies(res, allCookies);
+    }
+    return res;
+  }
+
+  const { user, accessToken, refreshedSession } = resolution.result;
+
+  const attachRefreshedCookies = async (res: NextResponse) => {
+    if (!refreshedSession) return res;
+    const syncedSsr = await buildSyncedSsrCookies(allCookies, refreshedSession, rememberMe, secure);
+    for (const c of syncedSsr) {
+      res.cookies.set(c.name, c.value, c.options);
+    }
+    setSessionCookies(res, refreshedSession, rememberMe, { secure });
+    return res;
+  };
+
+  const state = await getAuthSessionState({ user, accessToken });
+  if (state.status === 'unauthenticated') {
+    const res = NextResponse.json(
+      { isAuthenticated: false, needsOnboarding: false },
+      { headers: AUTH_NO_STORE_HEADERS },
+    );
+    return attachRefreshedCookies(res);
+  }
+
   if (state.status === 'needs_onboarding') {
-    return NextResponse.json(
+    const res = NextResponse.json(
       {
         isAuthenticated: true,
         needsOnboarding: true,
@@ -31,12 +75,13 @@ export async function GET() {
       },
       { headers: AUTH_NO_STORE_HEADERS },
     );
+    return attachRefreshedCookies(res);
   }
 
   const ctx = state.context;
   const repAssignment = await getActiveRepAssignment(ctx);
 
-  return NextResponse.json(
+  const res = NextResponse.json(
     {
       isAuthenticated: true,
       needsOnboarding: false,
@@ -61,4 +106,5 @@ export async function GET() {
     },
     { headers: AUTH_NO_STORE_HEADERS },
   );
+  return attachRefreshedCookies(res);
 }

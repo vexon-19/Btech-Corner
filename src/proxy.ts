@@ -1,4 +1,3 @@
-import { createServerClient, type CookieOptions } from '@supabase/ssr';
 import { NextResponse } from 'next/server';
 import type { NextRequest } from 'next/server';
 import { getSupabaseConfig } from '@/lib/supabase/config';
@@ -7,8 +6,14 @@ import {
   AUTH_NO_STORE_HEADERS,
   REFRESH_TOKEN_COOKIE,
   REMEMBER_COOKIE,
-  resolveVerifiedToken,
+  buildSyncedSsrCookies,
+  clearAllAuthCookies,
+  extractSsrTokensFromCookies,
+  hasAnyAuthCookie,
+  isJwtTokenExpired,
+  resolveFromCookiesDetailed,
   setSessionCookies,
+  shouldUseSecureCookie,
 } from '@/lib/supabase/cookies';
 
 const PROTECTED_PREFIXES = [
@@ -32,6 +37,13 @@ function buildLoginRedirect(request: NextRequest, pathname: string, search: stri
   return loginUrl;
 }
 
+function applyNoStore(res: NextResponse): NextResponse {
+  res.headers.set('Cache-Control', AUTH_NO_STORE_HEADERS['Cache-Control']);
+  res.headers.set('Pragma', AUTH_NO_STORE_HEADERS.Pragma);
+  res.headers.set('Vary', AUTH_NO_STORE_HEADERS.Vary);
+  return res;
+}
+
 export async function proxy(request: NextRequest) {
   const { pathname, search } = request.nextUrl;
 
@@ -50,98 +62,132 @@ export async function proxy(request: NextRequest) {
     (prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`),
   );
 
-  if (!isProtected) {
-    return NextResponse.next();
+  const allCookies = request.cookies.getAll().map((c) => ({ name: c.name, value: c.value }));
+  const hasAuth = hasAnyAuthCookie(allCookies);
+
+  // Fast path: anonymous visitors incur zero Supabase calls on public routes.
+  if (!hasAuth) {
+    if (!isProtected) {
+      return NextResponse.next();
+    }
+    return applyNoStore(NextResponse.redirect(buildLoginRedirect(request, pathname, search)));
   }
 
   const cfg = getSupabaseConfig();
   if (!cfg) {
-    return NextResponse.redirect(buildLoginRedirect(request, pathname, search));
+    if (!isProtected) {
+      return NextResponse.next();
+    }
+    return applyNoStore(NextResponse.redirect(buildLoginRedirect(request, pathname, search)));
   }
-
-  let response = NextResponse.next({
-    request: {
-      headers: request.headers,
-    },
-  });
-
-  const supabase = createServerClient(cfg.url, cfg.anonKey, {
-    cookies: {
-      getAll() {
-        return request.cookies.getAll();
-      },
-      setAll(cookiesToSet: { name: string; value: string; options: CookieOptions }[]) {
-        cookiesToSet.forEach(({ name, value }) => {
-          request.cookies.set(name, value);
-        });
-        response = NextResponse.next({
-          request: {
-            headers: request.headers,
-          },
-        });
-        cookiesToSet.forEach(({ name, value, options }) => {
-          response.cookies.set(name, value, options);
-        });
-      },
-    },
-  });
-
-  const {
-    data: { user: ssrUser },
-  } = await supabase.auth.getUser();
 
   const rememberMe = request.cookies.get(REMEMBER_COOKIE)?.value !== '0';
+  const secure = shouldUseSecureCookie(request);
+  const bcAccess = request.cookies.get(ACCESS_TOKEN_COOKIE)?.value;
+  const ssrTokens = extractSsrTokensFromCookies(allCookies);
+  const bcValid = Boolean(bcAccess && !isJwtTokenExpired(bcAccess, 30));
+  const ssrValid = Boolean(
+    ssrTokens?.accessToken && !isJwtTokenExpired(ssrTokens.accessToken, 30),
+  );
 
-  const applyNoStore = (res: NextResponse) => {
-    res.headers.set('Cache-Control', AUTH_NO_STORE_HEADERS['Cache-Control']);
-    res.headers.set('Pragma', AUTH_NO_STORE_HEADERS.Pragma);
-    res.headers.set('Vary', AUTH_NO_STORE_HEADERS.Vary);
-    return res;
-  };
-
-  if (ssrUser?.id) {
-    const {
-      data: { session: ssrSession },
-    } = await supabase.auth.getSession();
-
-    if (
-      ssrSession?.access_token &&
-      ssrSession?.refresh_token &&
-      request.cookies.get(ACCESS_TOKEN_COOKIE)?.value !== ssrSession.access_token
-    ) {
-      setSessionCookies(response, ssrSession, rememberMe);
+  // Fast path on public routes: if an unexpired access token is already present,
+  // avoid a network round trip on every navigation (just keep response private/no-store).
+  if (!isProtected && (bcValid || ssrValid)) {
+    if (!bcValid && ssrValid && ssrTokens?.accessToken && ssrTokens?.refreshToken) {
+      request.cookies.set(ACCESS_TOKEN_COOKIE, ssrTokens.accessToken);
+      request.cookies.set(REFRESH_TOKEN_COOKIE, ssrTokens.refreshToken);
+      request.cookies.set(REMEMBER_COOKIE, rememberMe ? '1' : '0');
+      const syncRes = NextResponse.next({ request: { headers: request.headers } });
+      setSessionCookies(
+        syncRes,
+        {
+          access_token: ssrTokens.accessToken,
+          refresh_token: ssrTokens.refreshToken,
+        },
+        rememberMe,
+        { secure },
+      );
+      return applyNoStore(syncRes);
     }
-
-    return applyNoStore(response);
+    return applyNoStore(NextResponse.next());
   }
 
-  const accessToken = request.cookies.get(ACCESS_TOKEN_COOKIE)?.value;
-  const refreshToken = request.cookies.get(REFRESH_TOKEN_COOKIE)?.value;
+  // Protected route OR expired/missing access token with a refresh cookie present:
+  // use single-flight resolution so concurrent page/API requests never collide on rotation.
+  const resolution = await resolveFromCookiesDetailed(allCookies, 30);
 
-  if (accessToken || refreshToken) {
-    const verified = await resolveVerifiedToken(accessToken, refreshToken);
-    if (verified) {
-      if (verified.refreshedSession) {
-        setSessionCookies(response, verified.refreshedSession, rememberMe);
+  if (resolution.status === 'authenticated') {
+    const { refreshedSession, accessToken } = resolution.result;
+
+    if (refreshedSession) {
+      const syncedSsrCookies = await buildSyncedSsrCookies(
+        allCookies,
+        refreshedSession,
+        rememberMe,
+        secure,
+      );
+
+      for (const c of syncedSsrCookies) {
+        request.cookies.set(c.name, c.value);
       }
+      request.cookies.set(ACCESS_TOKEN_COOKIE, refreshedSession.access_token);
+      request.cookies.set(REFRESH_TOKEN_COOKIE, refreshedSession.refresh_token);
+      request.cookies.set(REMEMBER_COOKIE, rememberMe ? '1' : '0');
+
+      const response = NextResponse.next({
+        request: {
+          headers: request.headers,
+        },
+      });
+
+      for (const c of syncedSsrCookies) {
+        response.cookies.set(c.name, c.value, c.options);
+      }
+      setSessionCookies(response, refreshedSession, rememberMe, { secure });
       return applyNoStore(response);
     }
+
+    if (bcAccess !== accessToken && ssrTokens?.refreshToken) {
+      request.cookies.set(ACCESS_TOKEN_COOKIE, accessToken);
+      request.cookies.set(REFRESH_TOKEN_COOKIE, ssrTokens.refreshToken);
+      request.cookies.set(REMEMBER_COOKIE, rememberMe ? '1' : '0');
+
+      const response = NextResponse.next({
+        request: {
+          headers: request.headers,
+        },
+      });
+      setSessionCookies(
+        response,
+        { access_token: accessToken, refresh_token: ssrTokens.refreshToken },
+        rememberMe,
+        { secure },
+      );
+      return applyNoStore(response);
+    }
+
+    return applyNoStore(NextResponse.next());
   }
 
-  const redirectRes = NextResponse.redirect(buildLoginRedirect(request, pathname, search));
-  redirectRes.cookies.delete(ACCESS_TOKEN_COOKIE);
-  redirectRes.cookies.delete(REFRESH_TOKEN_COOKIE);
-  return applyNoStore(redirectRes);
+  // Preserve cookies on transient Supabase timeouts/5xx so users are never falsely logged out.
+  if (resolution.status === 'transient_error') {
+    return applyNoStore(NextResponse.next());
+  }
+
+  // Definitive invalid/revoked/expired credentials with no valid refresh token.
+  if (isProtected) {
+    const redirectRes = NextResponse.redirect(buildLoginRedirect(request, pathname, search));
+    clearAllAuthCookies(redirectRes, allCookies);
+    return applyNoStore(redirectRes);
+  }
+
+  const publicRes = NextResponse.next();
+  clearAllAuthCookies(publicRes, allCookies);
+  return applyNoStore(publicRes);
 }
 
 export const config = {
   matcher: [
-    '/dashboard/:path*',
-    '/notifications/:path*',
-    '/moderator/:path*',
-    '/admin/:path*',
-    '/rep/:path*',
-    '/onboarding',
-    '/@:handle*',
+    '/((?!_next/static|_next/image|favicon\\.ico|pdfjs/|api/|auth/callback|auth/confirm|.*\\.(?:svg|png|jpg|jpeg|gif|webp|avif|ico|css|js|mjs|map|woff2?|txt|xml|json)$).*)',
   ],
 };

@@ -9,9 +9,12 @@ import {
   isSupabaseAdminConfigured,
 } from '@/lib/supabase/config';
 import {
+  AUTH_NO_STORE_HEADERS,
   clearSessionCookies,
   getRoleRedirectPath,
+  normalizeSsrCookieOptions,
   setSessionCookies,
+  shouldUseSecureCookie,
 } from '@/lib/supabase/cookies';
 import { OAUTH_NEXT_COOKIE } from '@/lib/supabase/oauth';
 import { supabaseRestRequest } from '@/lib/supabase/rest';
@@ -26,9 +29,17 @@ interface CallbackProfileRow {
 export async function GET(request: Request) {
   const reqUrl = new URL(request.url);
   const origin = getRequestOrigin(request);
+  const secure = shouldUseSecureCookie(request);
   const code = reqUrl.searchParams.get('code');
   const errorDesc =
     reqUrl.searchParams.get('error_description') || reqUrl.searchParams.get('error');
+
+  const applyNoStore = (res: NextResponse) => {
+    res.headers.set('Cache-Control', AUTH_NO_STORE_HEADERS['Cache-Control']);
+    res.headers.set('Pragma', AUTH_NO_STORE_HEADERS.Pragma);
+    res.headers.set('Vary', AUTH_NO_STORE_HEADERS.Vary);
+    return res;
+  };
 
   if (errorDesc) {
     if (process.env.NODE_ENV === 'development') {
@@ -39,19 +50,19 @@ export async function GET(request: Request) {
     }
     const loginErr = new URL('/login', origin);
     loginErr.searchParams.set('oauth_error', errorDesc);
-    return NextResponse.redirect(loginErr);
+    return applyNoStore(NextResponse.redirect(loginErr));
   }
 
   const cfg = getSupabaseConfig();
   if (!cfg) {
     const loginErr = new URL('/login', origin);
     loginErr.searchParams.set('oauth_error', 'Supabase environment variables are not configured.');
-    return NextResponse.redirect(loginErr);
+    return applyNoStore(NextResponse.redirect(loginErr));
   }
 
   if (!code) {
     // Hash-fragment / non-PKCE fallback
-    return NextResponse.redirect(new URL('/auth/confirm', origin));
+    return applyNoStore(NextResponse.redirect(new URL('/auth/confirm', origin)));
   }
 
   const cookieStore = await cookies();
@@ -72,7 +83,7 @@ export async function GET(request: Request) {
 
   const attachAuthCookies = (res: NextResponse) => {
     cookiesToApply.forEach(({ name, value, options }) => {
-      res.cookies.set(name, value, options);
+      res.cookies.set(name, value, normalizeSsrCookieOptions(options, value, true, secure));
     });
   };
 
@@ -95,7 +106,7 @@ export async function GET(request: Request) {
     const errRes = NextResponse.redirect(loginErr);
     attachAuthCookies(errRes);
     errRes.cookies.delete(OAUTH_NEXT_COOKIE);
-    return errRes;
+    return applyNoStore(errRes);
   }
 
   const session = data.session;
@@ -119,9 +130,9 @@ export async function GET(request: Request) {
     );
     const errRes = NextResponse.redirect(loginErr);
     attachAuthCookies(errRes);
-    setSessionCookies(errRes, session, true);
+    setSessionCookies(errRes, session, true, { secure });
     errRes.cookies.delete(OAUTH_NEXT_COOKIE);
-    return errRes;
+    return applyNoStore(errRes);
   }
 
   const profile = profileRes.data?.[0];
@@ -136,9 +147,9 @@ export async function GET(request: Request) {
       : '/onboarding';
     const res = NextResponse.redirect(new URL(onboardingTarget, origin));
     attachAuthCookies(res);
-    setSessionCookies(res, session, true);
+    setSessionCookies(res, session, true, { secure });
     res.cookies.delete(OAUTH_NEXT_COOKIE);
-    return res;
+    return applyNoStore(res);
   }
 
   if (profile.is_suspended) {
@@ -152,7 +163,7 @@ export async function GET(request: Request) {
     attachAuthCookies(res);
     clearSessionCookies(res);
     res.cookies.delete(OAUTH_NEXT_COOKIE);
-    return res;
+    return applyNoStore(res);
   }
 
   if (!profile.email_verified && isSupabaseAdminConfigured()) {
@@ -167,7 +178,7 @@ export async function GET(request: Request) {
 
   const res = NextResponse.redirect(new URL(destination, origin));
   attachAuthCookies(res);
-  setSessionCookies(res, session, true);
+  setSessionCookies(res, session, true, { secure });
   res.cookies.delete(OAUTH_NEXT_COOKIE);
-  return res;
+  return applyNoStore(res);
 }

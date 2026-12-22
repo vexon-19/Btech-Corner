@@ -3,7 +3,12 @@ import type { UserRole } from '@/types/auth';
 import { sanitizeInternalRedirectPath } from '@/lib/safe-redirect';
 import { resolveSuspensionExpiryIfNeeded } from '@/lib/security-monitor';
 import { isSupabaseAdminConfigured, isSupabaseConfigured } from '@/lib/supabase/config';
-import { getRoleRedirectPath, setSessionCookies } from '@/lib/supabase/cookies';
+import {
+  AUTH_NO_STORE_HEADERS,
+  getRoleRedirectPath,
+  setSessionCookies,
+  shouldUseSecureCookie,
+} from '@/lib/supabase/cookies';
 import { supabaseAuthRequest, supabaseRestRequest, type SupabaseAuthUser } from '@/lib/supabase/rest';
 
 interface SessionProfileRow {
@@ -102,10 +107,13 @@ export async function POST(request: Request) {
     ? '/onboarding'
     : sanitizeInternalRedirectPath(body.next, getRoleRedirectPath(profile.role));
 
-  const response = NextResponse.json({
-    success: true,
-    redirectTo: safeNext,
-  });
+  const response = NextResponse.json(
+    {
+      success: true,
+      redirectTo: safeNext,
+    },
+    { headers: AUTH_NO_STORE_HEADERS },
+  );
 
   setSessionCookies(
     response,
@@ -115,6 +123,7 @@ export async function POST(request: Request) {
       expires_in: 3600,
     },
     true,
+    { secure: shouldUseSecureCookie(request) },
   );
 
   return response;

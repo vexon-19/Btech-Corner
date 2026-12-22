@@ -11,7 +11,13 @@ import {
   resolveSuspensionExpiryIfNeeded,
 } from '@/lib/security-monitor';
 import { getSupabaseConfig, isSupabaseAdminConfigured } from '@/lib/supabase/config';
-import { AUTH_NO_STORE_HEADERS, getRoleRedirectPath, setSessionCookies } from '@/lib/supabase/cookies';
+import {
+  AUTH_NO_STORE_HEADERS,
+  getRoleRedirectPath,
+  normalizeSsrCookieOptions,
+  setSessionCookies,
+  shouldUseSecureCookie,
+} from '@/lib/supabase/cookies';
 import { supabaseRestRequest } from '@/lib/supabase/rest';
 import { loginSchema } from '@/lib/validations/auth';
 
@@ -234,9 +240,10 @@ export async function POST(request: Request) {
     { headers: AUTH_NO_STORE_HEADERS },
   );
 
+  const secure = shouldUseSecureCookie(request);
   ssrCookies.forEach(({ name, value, options }) => {
-    response.cookies.set(name, value, options);
+    response.cookies.set(name, value, normalizeSsrCookieOptions(options, value, rememberMe, secure));
   });
-  setSessionCookies(response, session, rememberMe);
+  setSessionCookies(response, session, rememberMe, { secure });
   return response;
 }

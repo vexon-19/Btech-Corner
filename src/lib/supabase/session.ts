@@ -18,13 +18,12 @@ import type {
 import { resolveSuspensionExpiryIfNeeded } from '@/lib/security-monitor';
 import { isSupabaseConfigured } from '@/lib/supabase/config';
 import {
-  ACCESS_TOKEN_COOKIE,
-  REFRESH_TOKEN_COOKIE,
-  isJwtTokenExpired,
-  resolveVerifiedToken,
+  REMEMBER_COOKIE,
+  resolveFromCookiesDetailed,
+  type DetailedAuthResolution,
+  type SimpleCookie,
 } from '@/lib/supabase/cookies';
 import { supabaseRestRequest, type SupabaseAuthUser, type SupabaseRestResult } from '@/lib/supabase/rest';
-import { createServerSupabaseClient } from '@/lib/supabase/server';
 import { getUserInitials } from '@/lib/utils';
 
 export {
@@ -147,47 +146,30 @@ export type AuthSessionState =
   }
   | { status: 'ready'; context: AuthenticatedContext };
 
+export async function resolveServerAuthUserDetailed(): Promise<{
+  resolution: DetailedAuthResolution;
+  cookies: SimpleCookie[];
+  rememberMe: boolean;
+}> {
+  const cookieStore = await cookies();
+  const allCookies = cookieStore.getAll().map((c) => ({ name: c.name, value: c.value }));
+  const rememberMe = cookieStore.get(REMEMBER_COOKIE)?.value !== '0';
+
+  if (!isSupabaseConfigured()) {
+    return { resolution: { status: 'no_credentials' }, cookies: allCookies, rememberMe };
+  }
+
+  const resolution = await resolveFromCookiesDetailed(allCookies, 30);
+  return { resolution, cookies: allCookies, rememberMe };
+}
+
 export async function resolveServerAuthUser(): Promise<{
   user: SupabaseAuthUser;
   accessToken: string;
 } | null> {
-  if (!isSupabaseConfigured()) return null;
-
-  // Resolve @supabase/ssr session sequentially first (getUser validates & refreshes
-  // before getSession reads cookies) so we never consume single-use refresh tokens twice.
-  const ssrClient = await createServerSupabaseClient();
-  if (ssrClient) {
-    const {
-      data: { user: ssrUser },
-    } = await ssrClient.auth.getUser();
-
-    if (ssrUser?.id) {
-      const {
-        data: { session: ssrSession },
-      } = await ssrClient.auth.getSession();
-
-      if (
-        ssrSession?.access_token &&
-        !isJwtTokenExpired(ssrSession.access_token)
-      ) {
-        return {
-          user: ssrUser as unknown as SupabaseAuthUser,
-          accessToken: ssrSession.access_token,
-        };
-      }
-    }
-  }
-
-  const cookieStore = await cookies();
-  const accessToken = cookieStore.get(ACCESS_TOKEN_COOKIE)?.value;
-  const refreshToken = cookieStore.get(REFRESH_TOKEN_COOKIE)?.value;
-
-  const verified = await resolveVerifiedToken(accessToken, refreshToken);
-  if (verified) {
-    return { user: verified.user, accessToken: verified.accessToken };
-  }
-
-  return null;
+  const { resolution } = await resolveServerAuthUserDetailed();
+  if (resolution.status !== 'authenticated') return null;
+  return { user: resolution.result.user, accessToken: resolution.result.accessToken };
 }
 
 function resolveCollegeOption(
@@ -406,8 +388,11 @@ export async function fetchUserPreferencesSafe(
   };
 }
 
-export async function getAuthSessionState(): Promise<AuthSessionState> {
-  const active = await resolveServerAuthUser();
+export async function getAuthSessionState(preResolved?: {
+  user: SupabaseAuthUser;
+  accessToken: string;
+}): Promise<AuthSessionState> {
+  const active = preResolved ?? (await resolveServerAuthUser());
   if (!active) {
     return { status: 'unauthenticated' };
   }
