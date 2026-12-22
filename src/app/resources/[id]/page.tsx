@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { ContextualGuestAccess } from '@/components/auth/ContextualGuestAccess';
-import { getResourceDetailById } from '@/lib/resources';
+import { getRelatedResources, getResourceDetailById } from '@/lib/resources';
 import { getAuthenticatedContext } from '@/lib/supabase/session';
 import { ResourceDetailView } from '@/features/resources/ResourceDetailView';
 
@@ -62,6 +62,7 @@ export default async function ResourceDetailPage({
     notFound();
   }
 
+  const relatedResources = await getRelatedResources(detail.resource, ctx, 4);
   const viewerWatermark = `${ctx.profile.fullName} · ${ctx.userId.slice(0, 8).toUpperCase()}`;
 
   return (
@@ -71,7 +72,11 @@ export default async function ResourceDetailPage({
         <div className="absolute bottom-0 right-1/4 h-80 w-80 rounded-full bg-[var(--ambient-violet)] blur-3xl opacity-70" />
       </div>
       <div className="relative mx-auto max-w-[1380px] px-5 sm:px-8 lg:px-12">
-        <ResourceDetailView detail={detail} viewerWatermark={viewerWatermark} />
+        <ResourceDetailView
+          detail={detail}
+          relatedResources={relatedResources}
+          viewerWatermark={viewerWatermark}
+        />
       </div>
     </section>
   );

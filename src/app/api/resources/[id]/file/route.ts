@@ -211,6 +211,43 @@ export async function GET(
       );
     }
 
+    // Enforce branch-level visibility for non-owner, non-staff students
+    const canAccessBranch =
+      isOwner ||
+      isStaff ||
+      raw.isCollegeWide ||
+      (Boolean(ctx.branch.id) && raw.branchId === ctx.branch.id);
+    if (!canAccessBranch) {
+      if (mode !== 'cover') {
+        await Promise.allSettled([
+          logResourceAccess({
+            resourceId: raw.id,
+            userId: ctx.userId,
+            accessMode: mode === 'download' ? 'download' : 'preview',
+            outcome: 'denied',
+            reasonCode: 'BRANCH_RESTRICTED',
+            ipHash: clientMeta.ipHash,
+            userAgent: clientMeta.userAgent,
+          }),
+          checkUnauthorizedAccessAndAlert({
+            resourceId: raw.id,
+            userId: ctx.userId,
+            reasonCode: 'BRANCH_RESTRICTED',
+            targetPath: reqUrl.pathname + reqUrl.search,
+            ipHash: clientMeta.ipHash,
+            userAgent: clientMeta.userAgent,
+          }),
+        ]);
+      }
+      return NextResponse.json(
+        {
+          code: 'BRANCH_RESTRICTED',
+          error: 'This resource is restricted to its assigned engineering branch.',
+        },
+        { status: 403, headers: NO_STORE_FILE_HEADERS },
+      );
+    }
+
     // Server-side download permission enforcement: block direct download requests
     if (mode === 'download' && !raw.allowDownload) {
       await Promise.allSettled([

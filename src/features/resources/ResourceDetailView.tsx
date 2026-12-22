@@ -4,11 +4,13 @@ import React, { useState } from 'react';
 import Link from 'next/link';
 import {
   ArrowLeft,
+  ArrowUpRight,
   Bookmark,
   Download,
   Eye,
   EyeOff,
   Flag,
+  Globe2,
   Loader2,
   Lock,
   ShieldAlert,
@@ -17,15 +19,17 @@ import {
 import { PopIn } from '@/components/ui/MotionPrimitives';
 import { IdentityBadge } from '@/components/ui/IdentityBadge';
 import { DocumentPreviewViewer } from '@/features/resources/DocumentPreviewViewer';
-import type { ResourceDetailData } from '@/types/resources';
+import type { LibraryResourceItem, ResourceDetailData } from '@/types/resources';
 import { REPORT_REASONS } from '@/lib/validations/resource';
 import { cn } from '@/lib/utils';
 
 export function ResourceDetailView({
   detail,
+  relatedResources = [],
   viewerWatermark = 'Guest Preview · BTech Corner',
 }: {
   detail: ResourceDetailData;
+  relatedResources?: LibraryResourceItem[];
   viewerWatermark?: string;
 }) {
   const { resource, viewerState } = detail;
@@ -289,6 +293,19 @@ export function ResourceDetailView({
                 </dd>
               </div>
               <div className="flex justify-between gap-4 py-2.5">
+                <dt className="text-[var(--text-secondary)]">Visibility</dt>
+                <dd className="inline-flex items-center gap-1 font-medium text-[var(--text-primary)]">
+                  {resource.isCollegeWide ? (
+                    <>
+                      <Globe2 className="h-3 w-3 text-sky-500" aria-hidden="true" />
+                      <span>All Branches</span>
+                    </>
+                  ) : (
+                    <span>Specific Branch</span>
+                  )}
+                </dd>
+              </div>
+              <div className="flex justify-between gap-4 py-2.5">
                 <dt className="text-[var(--text-secondary)]">Semester</dt>
                 <dd className="text-right font-medium text-[var(--text-primary)]">
                   {resource.semesterLabel}
@@ -399,6 +416,62 @@ export function ResourceDetailView({
           </div>
         </aside>
       </div>
+
+      {relatedResources.length > 0 && (
+        <section className="space-y-4 border-t border-[var(--glass-stroke)] pt-8">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.2em] text-[var(--accent)]">
+                Continue Studying
+              </p>
+              <h2 className="mt-1 font-serif text-2xl font-medium text-[var(--text-primary)]">
+                Related Resources
+              </h2>
+            </div>
+            <Link
+              href="/resources"
+              className="inline-flex items-center gap-1 text-xs font-semibold uppercase tracking-wider text-[var(--accent)] hover:underline"
+            >
+              <span>Browse Library</span>
+              <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
+            </Link>
+          </div>
+
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            {relatedResources.map((item) => (
+              <Link
+                key={item.id}
+                href={`/resources/${item.id}`}
+                className="liquid-card liquid-card-hover group flex flex-col justify-between p-5"
+              >
+                <div>
+                  <div className="flex flex-wrap items-center justify-between gap-1.5 font-mono text-[10px] uppercase tracking-wider">
+                    <span className="text-[var(--accent)]">{item.categoryName}</span>
+                    {item.isCollegeWide ? (
+                      <span className="inline-flex items-center gap-1 text-sky-600 dark:text-sky-300">
+                        <Globe2 className="h-2.5 w-2.5" aria-hidden="true" />
+                        <span>All Branches</span>
+                      </span>
+                    ) : (
+                      <span className="text-[var(--text-muted)]">{item.branchShortName}</span>
+                    )}
+                  </div>
+                  <h3 className="mt-2 line-clamp-2 font-serif text-base font-medium leading-snug text-[var(--text-primary)] group-hover:text-[var(--accent)]">
+                    {item.title}
+                  </h3>
+                  <p className="mt-1.5 text-[11px] text-[var(--text-secondary)]">
+                    {item.subjectName} · {item.semesterLabel}
+                  </p>
+                </div>
+                <div className="mt-4 flex items-center justify-between border-t border-[var(--glass-stroke)] pt-2.5 font-mono text-[10px] text-[var(--text-muted)]">
+                  <span>{item.downloadCount} downloads</span>
+                  <span className="text-[var(--accent)]">Open →</span>
+                </div>
+              </Link>
+            ))}
+          </div>
+        </section>
+      )}
     </div>
   );
 }

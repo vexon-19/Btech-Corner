@@ -525,7 +525,9 @@ export function ResourceLibraryBrowser({
                 }}
                 className={controlClass}
               >
-                <option value="">All Branches</option>
+                <option value="">
+                  {studentContext ? 'My Branch & All Branches' : 'All Branches'}
+                </option>
                 {availableBranches.map((b) => (
                   <option key={b.id} value={b.id}>
                     {b.name}
@@ -837,6 +839,12 @@ export function ResourceLibraryBrowser({
                         {item.subjectName}
                         {item.unitLabel ? ` · ${item.unitLabel}` : ''}
                       </span>
+                      {item.isCollegeWide && (
+                        <span className="inline-flex items-center gap-1 rounded-full border border-sky-500/35 bg-sky-500/10 px-2 py-0.5 font-mono text-[9px] uppercase text-sky-700 dark:text-sky-300">
+                          <Globe2 className="h-2.5 w-2.5" aria-hidden="true" />
+                          <span>All Branches</span>
+                        </span>
+                      )}
                       {!item.allowDownload && (
                         <span className="inline-flex items-center gap-1 rounded-full border border-amber-500/35 bg-amber-500/10 px-2 py-0.5 font-mono text-[9px] uppercase text-amber-700 dark:text-amber-300">
                           <Lock className="h-2.5 w-2.5" aria-hidden="true" />

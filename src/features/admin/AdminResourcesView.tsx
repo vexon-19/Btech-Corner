@@ -13,6 +13,8 @@ import {
   EyeOff,
   FileText,
   Flag,
+  GitBranch,
+  Globe2,
   Loader2,
   Lock,
   Search,
@@ -83,16 +85,18 @@ export function AdminResourcesView({
   const [activeTab, setActiveTab] = useState<ResourceTab>('pending');
   const [searchQuery, setSearchQuery] = useState('');
   const [branchFilter, setBranchFilter] = useState('');
+  const [visibilityFilter, setVisibilityFilter] = useState<'all' | 'specific' | 'college_wide'>('all');
   const [duplicatesOnly, setDuplicatesOnly] = useState(false);
 
   const [pendingAction, setPendingAction] = useState<{
     resource: AdminResourceListItem;
-    action: 'approve' | 'reject' | 'remove' | 'update_permissions';
+    action: 'approve' | 'reject' | 'remove' | 'update_permissions' | 'update_visibility';
   } | null>(null);
   const [reason, setReason] = useState('');
   const [permAllowDownload, setPermAllowDownload] = useState(true);
   const [permShowIdentity, setPermShowIdentity] = useState(true);
   const [permOverrideReason, setPermOverrideReason] = useState('');
+  const [permIsCollegeWide, setPermIsCollegeWide] = useState(false);
   const [cleanupStorage, setCleanupStorage] = useState(false);
   const [busy, setBusy] = useState(false);
   const [modalError, setModalError] = useState<string | null>(null);
@@ -125,23 +129,26 @@ export function AdminResourcesView({
       if (activeTab === 'approved' && item.status !== 'approved') return false;
       if (activeTab === 'rejected' && item.status !== 'rejected') return false;
       if (activeTab === 'reported' && item.reportCount === 0) return false;
-      if (branchFilter && item.branchName !== branchFilter) return false;
+      if (branchFilter && item.branchId !== branchFilter) return false;
+      if (visibilityFilter === 'specific' && item.isCollegeWide) return false;
+      if (visibilityFilter === 'college_wide' && !item.isCollegeWide) return false;
       if (duplicatesOnly && item.duplicateGroupCount <= 1) return false;
       if (q) {
         const matches =
           item.title.toLowerCase().includes(q) ||
           item.subjectName.toLowerCase().includes(q) ||
           item.uploaderName.toLowerCase().includes(q) ||
-          item.categoryName.toLowerCase().includes(q);
+          item.categoryName.toLowerCase().includes(q) ||
+          item.branchName.toLowerCase().includes(q);
         if (!matches) return false;
       }
       return true;
     });
-  }, [activeTab, branchFilter, duplicatesOnly, resources, searchQuery]);
+  }, [activeTab, branchFilter, duplicatesOnly, resources, searchQuery, visibilityFilter]);
 
   const openModal = (
     resource: AdminResourceListItem,
-    action: 'approve' | 'reject' | 'remove' | 'update_permissions'
+    action: 'approve' | 'reject' | 'remove' | 'update_permissions' | 'update_visibility'
   ) => {
     setPendingAction({ resource, action });
     setModalError(null);
@@ -153,6 +160,7 @@ export function AdminResourcesView({
     setPermAllowDownload(resource.allowDownload);
     setPermShowIdentity(resource.showIdentity);
     setPermOverrideReason(resource.permissionsOverrideReason ?? '');
+    setPermIsCollegeWide(resource.isCollegeWide);
     setCleanupStorage(false);
   };
 
@@ -187,11 +195,23 @@ export function AdminResourcesView({
       }
     }
 
+    if (pendingAction.action === 'update_visibility') {
+      if (permIsCollegeWide === pendingAction.resource.isCollegeWide) {
+        const msg = permIsCollegeWide
+          ? 'This resource is already shared across All Branches.'
+          : 'This resource is already set to Specific Branch visibility.';
+        setModalError(msg);
+        setToast({ type: 'err', text: msg });
+        return;
+      }
+    }
+
     setBusy(true);
     try {
       const includePermissions =
         pendingAction.action === 'approve' ||
         pendingAction.action === 'update_permissions';
+      const includeVisibility = pendingAction.action === 'update_visibility';
 
       const res = await fetch(
         `/api/admin/resources/${encodeURIComponent(pendingAction.resource.id)}`,
@@ -210,6 +230,11 @@ export function AdminResourcesView({
                   overrideReason: permOverrideReason.trim(),
                 }
               : {}),
+            ...(includeVisibility
+              ? {
+                  isCollegeWide: permIsCollegeWide,
+                }
+              : {}),
           }),
         }
       );
@@ -224,6 +249,7 @@ export function AdminResourcesView({
           moderationNotes: string | null;
           allowDownload: boolean;
           showIdentity: boolean;
+          isCollegeWide?: boolean;
           permissionsOverriddenAt: string | null;
           permissionsOverrideReason: string | null;
           reviewedAt: string | null;
@@ -262,6 +288,10 @@ export function AdminResourcesView({
                   moderationNotes: confirmed.moderationNotes,
                   allowDownload: confirmed.allowDownload,
                   showIdentity: confirmed.showIdentity,
+                  isCollegeWide:
+                    typeof confirmed.isCollegeWide === 'boolean'
+                      ? confirmed.isCollegeWide
+                      : item.isCollegeWide,
                   permissionsOverriddenAt: confirmed.permissionsOverriddenAt,
                   permissionsOverrideReason: confirmed.permissionsOverrideReason,
                   reviewedAt: confirmed.reviewedAt,
@@ -358,7 +388,7 @@ export function AdminResourcesView({
 
       {/* Filters */}
       <section className="liquid-panel p-4">
-        <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-4">
+        <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-5">
           <div className="relative lg:col-span-2">
             <Search
               className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--text-muted)]"
@@ -368,7 +398,7 @@ export function AdminResourcesView({
               type="search"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Search title, subject, category, or uploader..."
+              placeholder="Search title, subject, category, branch, or uploader..."
               className="liquid-input py-2 pl-9 pr-3 text-xs"
             />
           </div>
@@ -381,10 +411,23 @@ export function AdminResourcesView({
           >
             <option value="">All Branches</option>
             {branches.map((branch) => (
-              <option key={branch.id} value={branch.shortName}>
+              <option key={branch.id} value={branch.id}>
                 {branch.shortName} — {branch.name}
               </option>
             ))}
+          </select>
+
+          <select
+            value={visibilityFilter}
+            onChange={(e) =>
+              setVisibilityFilter(e.target.value as 'all' | 'specific' | 'college_wide')
+            }
+            aria-label="Filter by branch visibility"
+            className="liquid-input py-2 px-3 text-xs"
+          >
+            <option value="all">All Visibility</option>
+            <option value="specific">Specific Branch</option>
+            <option value="college_wide">All Branches (Shared)</option>
           </select>
 
           <button
@@ -403,8 +446,15 @@ export function AdminResourcesView({
         </div>
       </section>
 
-      {/* Resource List */}
+      {/* Resource List with Branch Visibility Column */}
       <div className="space-y-3">
+        {filtered.length > 0 && (
+          <div className="hidden grid-cols-[minmax(0,1fr)_190px_auto] items-center gap-4 px-5 font-mono text-[10px] font-semibold uppercase tracking-[0.16em] text-[var(--text-muted)] lg:grid">
+            <span>Resource &amp; Cohort</span>
+            <span>Branch Visibility</span>
+            <span>Actions</span>
+          </div>
+        )}
         {filtered.length === 0 ? (
           <div className="liquid-panel p-10 text-center text-xs text-[var(--text-secondary)]">
             No resources match the current filter criteria.
@@ -413,7 +463,7 @@ export function AdminResourcesView({
           filtered.map((item) => (
             <div
               key={item.id}
-              className="liquid-panel flex flex-col justify-between gap-4 p-5 transition-shadow hover:shadow-[var(--glass-shadow-hover)] lg:flex-row lg:items-center"
+              className="liquid-panel grid grid-cols-1 gap-4 p-5 transition-shadow hover:shadow-[var(--glass-shadow-hover)] lg:grid-cols-[minmax(0,1fr)_190px_auto] lg:items-center"
             >
               <div className="min-w-0 flex-1 space-y-2">
                 <div className="flex flex-wrap items-center gap-2">
@@ -537,7 +587,40 @@ export function AdminResourcesView({
                 )}
               </div>
 
-              <div className="flex flex-wrap items-center gap-2 lg:shrink-0">
+              {/* Branch Visibility Column */}
+              <div className="flex flex-col items-start gap-2 border-t border-[var(--glass-stroke)] pt-3 lg:border-t-0 lg:border-l lg:pl-4 lg:pt-0">
+                <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-[var(--text-muted)] lg:hidden">
+                  Branch Visibility
+                </span>
+                <span
+                  className={cn(
+                    'inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 font-mono text-[10px] font-semibold uppercase tracking-wider',
+                    item.isCollegeWide
+                      ? 'border-sky-500/35 bg-sky-500/12 text-sky-700 dark:text-sky-300'
+                      : 'border-[var(--glass-stroke)] bg-[var(--glass-surface-subtle)] text-[var(--text-secondary)]'
+                  )}
+                >
+                  {item.isCollegeWide ? (
+                    <Globe2 className="h-3 w-3 shrink-0" aria-hidden="true" />
+                  ) : (
+                    <GitBranch className="h-3 w-3 shrink-0" aria-hidden="true" />
+                  )}
+                  <span>{item.isCollegeWide ? 'All Branches' : 'Specific Branch'}</span>
+                </span>
+                <span className="text-[11px] text-[var(--text-secondary)]">
+                  Assigned: <strong className="font-medium text-[var(--text-primary)]">{item.branchShortName}</strong>
+                </span>
+                <button
+                  type="button"
+                  onClick={() => openModal(item, 'update_visibility')}
+                  className="inline-flex items-center gap-1 rounded-full border border-[var(--accent-border)] bg-[var(--accent-soft)] px-2.5 py-1 text-[11px] font-semibold text-[var(--accent)] transition-colors hover:bg-[var(--accent)] hover:text-[var(--accent-foreground)]"
+                >
+                  <Globe2 className="h-3 w-3" aria-hidden="true" />
+                  <span>Edit Visibility</span>
+                </button>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2 lg:max-w-[300px] lg:justify-end">
                 <a
                   href={`/api/resources/${encodeURIComponent(item.id)}/file?mode=preview`}
                   target="_blank"
@@ -600,7 +683,7 @@ export function AdminResourcesView({
         )}
       </div>
 
-      {/* Approve / Reject / Permission Override Confirmation */}
+      {/* Approve / Reject / Permission / Branch Visibility Confirmation */}
       <AdminConfirmModal
         open={Boolean(pendingAction && pendingAction.action !== 'remove')}
         title={
@@ -608,21 +691,27 @@ export function AdminResourcesView({
             ? `Approve "${pendingAction.resource.title}"?`
             : pendingAction?.action === 'update_permissions'
               ? `Permissions · "${pendingAction.resource.title}"`
-              : `Reject "${pendingAction?.resource.title ?? ''}"?`
+              : pendingAction?.action === 'update_visibility'
+                ? `Branch Visibility · "${pendingAction.resource.title}"`
+                : `Reject "${pendingAction?.resource.title ?? ''}"?`
         }
         description={
           pendingAction?.action === 'approve'
             ? 'Approving publishes this resource to the verified academic library and notifies the uploader.'
             : pendingAction?.action === 'update_permissions'
               ? 'Adjust student download access or public contributor identity visibility. Uploader will be notified and changes are audit-logged.'
-              : 'Rejecting hides this upload from public discovery and notifies the uploader with your reason.'
+              : pendingAction?.action === 'update_visibility'
+                ? 'Choose whether this resource is restricted to its assigned engineering branch or shared across all branches without re-uploading. Original uploader, branch metadata, approval status, and analytics are preserved.'
+                : 'Rejecting hides this upload from public discovery and notifies the uploader with your reason.'
         }
         confirmLabel={
           pendingAction?.action === 'approve'
             ? 'Approve Resource'
             : pendingAction?.action === 'update_permissions'
               ? 'Save Permissions'
-              : 'Reject Resource'
+              : pendingAction?.action === 'update_visibility'
+                ? 'Save Visibility'
+                : 'Reject Resource'
         }
         destructive={pendingAction?.action === 'reject'}
         busy={busy}
@@ -633,9 +722,74 @@ export function AdminResourcesView({
         }
         errorMessage={modalError}
         extraContent={
-          pendingAction &&
-          (pendingAction.action === 'approve' ||
-            pendingAction.action === 'update_permissions') ? (
+          pendingAction?.action === 'update_visibility' ? (
+            <div className="space-y-3 rounded-xl border border-[var(--glass-stroke)] bg-[var(--glass-surface-subtle)] p-3.5 text-xs">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--glass-stroke)] pb-2.5">
+                <span className="text-[var(--text-secondary)]">
+                  Assigned branch:{' '}
+                  <strong className="text-[var(--text-primary)]">
+                    {pendingAction.resource.branchName}
+                  </strong>
+                </span>
+                <span className="font-mono text-[10px] font-semibold uppercase tracking-wider text-[var(--accent)]">
+                  Current: {pendingAction.resource.isCollegeWide ? 'All Branches' : 'Specific Branch'}
+                </span>
+              </div>
+
+              <label
+                className={cn(
+                  'flex cursor-pointer items-start gap-3 rounded-xl border p-3 transition-all',
+                  !permIsCollegeWide
+                    ? 'border-[var(--accent)] bg-[var(--accent-soft)]'
+                    : 'border-[var(--glass-stroke)] bg-[var(--glass-surface-strong)] hover:border-[var(--accent-border)]'
+                )}
+              >
+                <input
+                  type="radio"
+                  name="branch-visibility"
+                  checked={!permIsCollegeWide}
+                  onChange={() => setPermIsCollegeWide(false)}
+                  className="mt-0.5 h-4 w-4 accent-[var(--accent)]"
+                />
+                <div>
+                  <p className="font-semibold text-[var(--text-primary)]">
+                    Specific Branch
+                  </p>
+                  <p className="mt-0.5 text-[11px] text-[var(--text-secondary)]">
+                    Visible only to students in{' '}
+                    <strong>{pendingAction.resource.branchName}</strong> (plus the uploader and staff).
+                  </p>
+                </div>
+              </label>
+
+              <label
+                className={cn(
+                  'flex cursor-pointer items-start gap-3 rounded-xl border p-3 transition-all',
+                  permIsCollegeWide
+                    ? 'border-sky-500 bg-sky-500/12'
+                    : 'border-[var(--glass-stroke)] bg-[var(--glass-surface-strong)] hover:border-sky-500/40'
+                )}
+              >
+                <input
+                  type="radio"
+                  name="branch-visibility"
+                  checked={permIsCollegeWide}
+                  onChange={() => setPermIsCollegeWide(true)}
+                  className="mt-0.5 h-4 w-4 accent-sky-600"
+                />
+                <div>
+                  <p className="font-semibold text-[var(--text-primary)]">
+                    All Branches (Share Across All Branches)
+                  </p>
+                  <p className="mt-0.5 text-[11px] text-[var(--text-secondary)]">
+                    Visible to students from CSE, IT, ECE, Mechanical, Civil, and every other engineering branch.
+                  </p>
+                </div>
+              </label>
+            </div>
+          ) : pendingAction &&
+            (pendingAction.action === 'approve' ||
+              pendingAction.action === 'update_permissions') ? (
             <div className="space-y-3 rounded-xl border border-[var(--glass-stroke)] bg-[var(--glass-surface-subtle)] p-3.5 text-xs">
               <p className="font-mono text-[10px] font-semibold uppercase tracking-wider text-[var(--accent)]">
                 Download &amp; Identity Controls · Uploader requested: Download{' '}

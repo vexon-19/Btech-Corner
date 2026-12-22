@@ -20,6 +20,7 @@ interface PatchedResourceResultRow {
   reviewed_at?: string | null;
   allow_download?: boolean;
   show_identity?: boolean;
+  is_college_wide?: boolean;
   permissions_overridden_at?: string | null;
   permissions_override_reason?: string | null;
 }
@@ -81,10 +82,144 @@ export async function POST(
     cleanupStorageIfUnreferenced,
     allowDownload,
     showIdentity,
+    isCollegeWide,
     overrideReason,
   } = parsed.data;
   const requestId = crypto.randomUUID();
   const nowIso = new Date().toISOString();
+
+  if (action === 'update_visibility') {
+    if (typeof isCollegeWide !== 'boolean') {
+      return NextResponse.json(
+        { error: 'Select Specific Branch or All Branches visibility.' },
+        { status: 400 },
+      );
+    }
+
+    if (isCollegeWide === raw.isCollegeWide) {
+      return NextResponse.json(
+        {
+          error: isCollegeWide
+            ? 'This resource is already shared across All Branches.'
+            : 'This resource is already restricted to its assigned Specific Branch.',
+        },
+        { status: 400 },
+      );
+    }
+
+    const selectCols =
+      'id,status,moderation_notes,reviewed_by,reviewed_at,allow_download,show_identity,is_college_wide,permissions_overridden_at,permissions_override_reason';
+    const updateRes = await supabaseRestRequest<PatchedResourceResultRow[]>(
+      `/resources?id=eq.${encodeURIComponent(id)}&select=${selectCols}`,
+      {
+        method: 'PATCH',
+        useServiceRole: true,
+        prefer: 'return=representation',
+        body: {
+          is_college_wide: isCollegeWide,
+        },
+      },
+    );
+
+    const updatedRow = updateRes.data?.[0];
+    if (updateRes.error || !updatedRow) {
+      console.error('[BTech Corner Admin Resource Visibility Update Error]', {
+        resourceId: id,
+        actorId: auth.ctx.userId,
+        actorRole: auth.ctx.profile.role,
+        httpStatus: updateRes.status,
+        pgCode: updateRes.code,
+        error: updateRes.error,
+      });
+      return NextResponse.json(
+        {
+          error:
+            updateRes.error ||
+            'Database did not confirm the branch visibility update.',
+        },
+        { status: updateRes.status === 401 || updateRes.status === 403 ? updateRes.status : 500 },
+      );
+    }
+
+    const verifyRes = await supabaseRestRequest<{ id: string; is_college_wide: boolean; status: PatchedResourceResultRow['status'] }[]>(
+      `/resources?id=eq.${encodeURIComponent(id)}&select=id,is_college_wide,status&limit=1`,
+      { useServiceRole: true },
+    );
+    const verified = verifyRes.data?.[0];
+    if (verifyRes.error || !verified || Boolean(verified.is_college_wide) !== isCollegeWide) {
+      return NextResponse.json(
+        {
+          error:
+            'Persistence check failed: database did not retain the updated branch visibility value.',
+        },
+        { status: 500 },
+      );
+    }
+
+    const visibilityLabel = isCollegeWide ? 'All Branches' : 'Specific Branch';
+    const auditNote =
+      reason.trim() ||
+      overrideReason.trim() ||
+      `Administrator changed branch visibility to ${visibilityLabel}.`;
+
+    await Promise.all([
+      recordAdminAuditLog({
+        actorId: auth.ctx.userId,
+        action: 'resource.visibility_updated',
+        targetTable: 'resources',
+        targetId: id,
+        reason: auditNote,
+        requestId,
+        previousValue: {
+          isCollegeWide: raw.isCollegeWide,
+          branchId: raw.branchId,
+        },
+        newValue: {
+          isCollegeWide: Boolean(verified.is_college_wide),
+          branchId: raw.branchId,
+        },
+        metadata: {
+          title: raw.title,
+          visibilityLabel,
+        },
+      }),
+      supabaseRestRequest('/notifications', {
+        method: 'POST',
+        useServiceRole: true,
+        prefer: 'return=minimal',
+        body: {
+          user_id: raw.uploaderId,
+          title: 'Resource Visibility Updated',
+          body: isCollegeWide
+            ? `"${raw.title}" is now shared across All Branches by administration.`
+            : `"${raw.title}" visibility was reverted to its assigned branch by administration.`,
+          link_href:
+            verified.status === 'approved' ? `/resources/${id}` : '/dashboard/uploads',
+        },
+      }),
+    ]);
+
+    revalidateResourceRoutes(id, raw.uploaderId);
+
+    return NextResponse.json({
+      success: true,
+      status: verified.status,
+      resource: {
+        id: updatedRow.id,
+        status: verified.status,
+        moderationNotes: updatedRow.moderation_notes,
+        allowDownload: updatedRow.allow_download ?? raw.allowDownload,
+        showIdentity: updatedRow.show_identity ?? raw.showIdentity,
+        isCollegeWide: Boolean(verified.is_college_wide),
+        permissionsOverriddenAt: updatedRow.permissions_overridden_at ?? null,
+        permissionsOverrideReason: updatedRow.permissions_override_reason ?? null,
+        reviewedAt: updatedRow.reviewed_at ?? null,
+      },
+      message: isCollegeWide
+        ? 'Resource is now shared across All Branches.'
+        : 'Resource reverted to Specific Branch visibility.',
+    });
+  }
 
   if (action === 'approve' || action === 'reject' || action === 'update_permissions') {
     if (action === 'reject' && !reason.trim()) {

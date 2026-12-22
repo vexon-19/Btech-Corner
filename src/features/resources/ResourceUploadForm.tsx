@@ -951,21 +951,17 @@ export function ResourceUploadForm({
             <div className="flex flex-col justify-between rounded-2xl border border-[var(--glass-stroke)] bg-[var(--glass-surface-subtle)] p-5 lg:col-span-5">
               <div>
                 <p className="text-xs font-semibold text-[var(--text-primary)]">
-                  14. Cross-Branch Relevance
+                  14. Branch Visibility
                 </p>
                 <p className="mt-1 text-xs leading-relaxed text-[var(--text-secondary)]">
-                  Check below only if this resource covers common first-year or shared subjects
-                  useful across all branches at {context.college.shortName}.
+                  New uploads start visible to your assigned branch ({context.branch.shortName}).
+                  Administrators can enable <strong>All Branches</strong> access from the Admin
+                  Dashboard after review.
                 </p>
               </div>
-              <label className="mt-4 flex items-center gap-2.5 text-xs font-medium text-[var(--text-primary)]">
-                <input
-                  type="checkbox"
-                  {...register('isCollegeWide')}
-                  className="h-4 w-4 accent-[var(--accent)]"
-                />
-                <span>Allow shared college-wide visibility</span>
-              </label>
+              <p className="mt-4 inline-flex items-center gap-2 rounded-full border border-[var(--glass-stroke)] bg-[var(--glass-surface-strong)] px-3 py-1.5 font-mono text-[10px] font-semibold uppercase tracking-wider text-[var(--text-secondary)] w-fit">
+                Specific Branch · {context.branch.shortName}
+              </p>
             </div>
           </div>
 

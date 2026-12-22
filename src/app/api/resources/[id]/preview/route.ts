@@ -125,6 +125,40 @@ export async function GET(
       );
     }
 
+    const canPreviewBranch =
+      isOwner ||
+      isStaff ||
+      raw.isCollegeWide ||
+      (Boolean(ctx.branch.id) && raw.branchId === ctx.branch.id);
+    if (!canPreviewBranch) {
+      await Promise.allSettled([
+        logResourceAccess({
+          resourceId: raw.id,
+          userId: ctx.userId,
+          accessMode: 'preview',
+          outcome: 'denied',
+          reasonCode: 'BRANCH_RESTRICTED',
+          ipHash: clientMeta.ipHash,
+          userAgent: clientMeta.userAgent,
+        }),
+        checkUnauthorizedAccessAndAlert({
+          resourceId: raw.id,
+          userId: ctx.userId,
+          reasonCode: 'BRANCH_RESTRICTED',
+          targetPath: reqUrl.pathname,
+          ipHash: clientMeta.ipHash,
+          userAgent: clientMeta.userAgent,
+        }),
+      ]);
+      return NextResponse.json(
+        {
+          code: 'BRANCH_RESTRICTED',
+          error: 'This resource is restricted to its assigned engineering branch.',
+        },
+        { status: 403, headers: NO_STORE_HEADERS },
+      );
+    }
+
     const detected = detectDocumentFormat(raw.fileMimeType, raw.filePath);
 
     // PDF & Images return a short-lived private signed URL (inline, native HTTP Range 206,

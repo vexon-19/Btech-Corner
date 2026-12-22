@@ -1,5 +1,6 @@
 import { revalidatePath } from 'next/cache';
 import { NextResponse } from 'next/server';
+import { isAdminRole } from '@/lib/admin-auth';
 import { sendAdminEmailAlert } from '@/lib/email';
 import {
   MAX_DOCUMENT_BYTES,
@@ -316,7 +317,7 @@ export async function POST(request: Request) {
       file_size_bytes: docValidation.file.sizeBytes,
       file_sha256: docValidation.file.sha256,
       cover_image_path: coverObjectPath,
-      is_college_wide: meta.isCollegeWide,
+      is_college_wide: isAdminRole(ctx.profile.role) ? meta.isCollegeWide : false,
       uploader_id: ctx.userId,
       status: initialStatus,
     };

@@ -54,11 +54,18 @@ export const studentModerationSchema = z.object({
 });
 
 export const adminResourceActionSchema = z.object({
-  action: z.enum(['approve', 'reject', 'remove', 'update_permissions']),
+  action: z.enum([
+    'approve',
+    'reject',
+    'remove',
+    'update_permissions',
+    'update_visibility',
+  ]),
   reason: z.string().trim().max(500).default(''),
   cleanupStorageIfUnreferenced: z.boolean().default(false),
   allowDownload: z.boolean().optional(),
   showIdentity: z.boolean().optional(),
+  isCollegeWide: z.boolean().optional(),
   overrideReason: z.string().trim().max(400).default(''),
 });
 

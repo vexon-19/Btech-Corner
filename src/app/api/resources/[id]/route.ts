@@ -1,6 +1,6 @@
 import { revalidatePath } from 'next/cache';
 import { NextResponse } from 'next/server';
-import { isStaffRole } from '@/lib/admin-auth';
+import { isAdminRole, isStaffRole } from '@/lib/admin-auth';
 import { getResourceDetailById, getResourceRawPaths } from '@/lib/resources';
 import { isSupabaseAdminConfigured } from '@/lib/supabase/config';
 import { supabaseRestRequest } from '@/lib/supabase/rest';
@@ -109,6 +109,7 @@ export async function PATCH(
   }
   const resolvedSemesterId = semRes.data?.[0]?.id ?? meta.semesterId;
 
+  const isAdmin = isAdminRole(ctx.profile.role);
   const canModifyEffectivePermissions = isStaff || !raw.permissionsOverriddenAt;
   const fullUpdateBody: Record<string, unknown> = {
     title: meta.title,
@@ -121,7 +122,7 @@ export async function PATCH(
     resource_type: meta.resourceType,
     academic_session: meta.academicSession,
     tags: meta.tags,
-    is_college_wide: meta.isCollegeWide,
+    ...(isAdmin ? { is_college_wide: meta.isCollegeWide } : {}),
     ...(canModifyEffectivePermissions
       ? {
           requested_allow_download: meta.allowDownload,
@@ -183,7 +184,7 @@ export async function PATCH(
           resource_type: meta.resourceType,
           academic_session: meta.academicSession,
           tags: meta.tags,
-          is_college_wide: meta.isCollegeWide,
+          ...(isAdmin ? { is_college_wide: meta.isCollegeWide } : {}),
           ...(!isStaff
             ? {
                 status: 'pending_review',

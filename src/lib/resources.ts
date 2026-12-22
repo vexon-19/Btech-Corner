@@ -238,10 +238,27 @@ export async function queryLibraryResourcesPaginated(
 
   const parts: string[] = ['status=eq.approved'];
 
+  const isStaff = isStaffRole(viewerCtx.profile.role);
+  const viewerBranchId = viewerCtx.branch.id || '';
+
   if (filters.collegeId) {
     parts.push(`college_id=eq.${encodeURIComponent(filters.collegeId)}`);
   }
-  if (filters.branchId) {
+
+  // Branch visibility enforcement:
+  // - Non-staff students always see ONLY their own branch OR resources marked All Branches (is_college_wide = true).
+  // - If a student selects a different branch filter, only All-Branches resources tagged with that branch match.
+  // - Staff (moderator/admin/super_admin) can inspect every branch.
+  if (!isStaff) {
+    if (filters.branchId && filters.branchId !== viewerBranchId) {
+      parts.push(`branch_id=eq.${encodeURIComponent(filters.branchId)}`);
+      parts.push('is_college_wide=eq.true');
+    } else if (viewerBranchId) {
+      parts.push(`or=(branch_id.eq.${encodeURIComponent(viewerBranchId)},is_college_wide.eq.true)`);
+    } else {
+      parts.push('is_college_wide=eq.true');
+    }
+  } else if (filters.branchId) {
     parts.push(`or=(branch_id.eq.${encodeURIComponent(filters.branchId)},is_college_wide.eq.true)`);
   }
   if (filters.semesterId) {
@@ -480,6 +497,16 @@ export async function getResourceDetailById(
     return null;
   }
 
+  const canViewBranch =
+    isOwner ||
+    isModeratorOrAdmin ||
+    row.is_college_wide === true ||
+    (Boolean(viewerCtx.branch.id) && row.branch_id === viewerCtx.branch.id);
+
+  if (!canViewBranch) {
+    return null;
+  }
+
   let hasBookmarked = false;
   let hasVoted = false;
 
@@ -541,6 +568,46 @@ export async function getResourceDetailById(
       hasVoted,
     },
   };
+}
+
+export async function getRelatedResources(
+  resource: Pick<LibraryResourceItem, 'id' | 'collegeId' | 'categoryId' | 'semesterId' | 'branchId'>,
+  viewerCtx: AuthenticatedContext | null,
+  limit = 4,
+): Promise<LibraryResourceItem[]> {
+  if (!viewerCtx || !isSupabaseConfigured()) return [];
+
+  const primary = await queryLibraryResourcesPaginated(viewerCtx, {
+    collegeId: resource.collegeId,
+    categoryId: String(resource.categoryId),
+    sort: 'downloads',
+    limit: limit + 1,
+    offset: 0,
+  });
+
+  const filtered = primary.items.filter((item) => item.id !== resource.id);
+  if (filtered.length >= limit) {
+    return filtered.slice(0, limit);
+  }
+
+  const fallback = await queryLibraryResourcesPaginated(viewerCtx, {
+    collegeId: resource.collegeId,
+    sort: 'latest',
+    limit: limit + 2,
+    offset: 0,
+  });
+
+  const seen = new Set(filtered.map((item) => item.id));
+  seen.add(resource.id);
+  const combined = [...filtered];
+  for (const item of fallback.items) {
+    if (!seen.has(item.id)) {
+      seen.add(item.id);
+      combined.push(item);
+      if (combined.length >= limit) break;
+    }
+  }
+  return combined;
 }
 
 export async function getMyUploadedResources(

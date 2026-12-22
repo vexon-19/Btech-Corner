@@ -146,7 +146,10 @@ export interface AdminResourceListItem {
   description: string;
   categoryName: string;
   collegeShortName: string;
+  branchId: string;
   branchName: string;
+  branchShortName: string;
+  isCollegeWide: boolean;
   semesterLabel: string;
   subjectName: string;
   uploaderId: string;

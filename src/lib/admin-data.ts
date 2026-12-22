@@ -77,6 +77,7 @@ interface RawResourceRow {
   show_identity?: boolean;
   permissions_overridden_at?: string | null;
   permissions_override_reason?: string | null;
+  is_college_wide?: boolean;
   download_count: number;
   helpful_count: number;
   file_sha256?: string | null;
@@ -312,12 +313,12 @@ async function fetchProfilesSafe(): Promise<RawProfileRow[]> {
 
 async function fetchResourcesSafe(): Promise<RawResourceRow[]> {
   let res = await supabaseRestRequest<RawResourceRow[]>(
-    '/resources?order=created_at.desc&limit=1000&select=id,title,description,category_id,college_id,branch_id,semester_id,subject_name,uploader_id,status,moderation_notes,reviewed_by,reviewed_at,requested_allow_download,allow_download,requested_show_identity,show_identity,permissions_overridden_at,permissions_override_reason,download_count,helpful_count,file_sha256,file_path,file_mime_type,created_at',
+    '/resources?order=created_at.desc&limit=1000&select=id,title,description,category_id,college_id,branch_id,semester_id,subject_name,uploader_id,status,moderation_notes,reviewed_by,reviewed_at,requested_allow_download,allow_download,requested_show_identity,show_identity,permissions_overridden_at,permissions_override_reason,is_college_wide,download_count,helpful_count,file_sha256,file_path,file_mime_type,created_at',
     { useServiceRole: true, expectedErrorCodes: ['42703', 'PGRST204'] },
   );
   if (res.error && (res.code === '42703' || res.code === 'PGRST204')) {
     res = await supabaseRestRequest<RawResourceRow[]>(
-      '/resources?order=created_at.desc&limit=1000&select=id,title,description,category_id,college_id,branch_id,semester_id,subject_name,uploader_id,status,moderation_notes,reviewed_by,reviewed_at,download_count,helpful_count,file_sha256,file_path,file_mime_type,created_at',
+      '/resources?order=created_at.desc&limit=1000&select=id,title,description,category_id,college_id,branch_id,semester_id,subject_name,uploader_id,status,moderation_notes,reviewed_by,reviewed_at,is_college_wide,download_count,helpful_count,file_sha256,file_path,file_mime_type,created_at',
       { useServiceRole: true, expectedErrorCodes: ['42703', 'PGRST204'] },
     );
   }
@@ -990,7 +991,10 @@ export async function getAdminResourcesList(): Promise<AdminResourceListItem[]> 
       fetchProfilesSafe(),
       supabaseRestRequest<RawCategoryRow[]>('/resource_categories?select=id,name', { useServiceRole: true }),
       supabaseRestRequest<RawCollegeRow[]>('/colleges?select=id,short_name', { useServiceRole: true }),
-      supabaseRestRequest<RawBranchRow[]>('/branches?select=id,name', { useServiceRole: true }),
+      supabaseRestRequest<(RawBranchRow & { short_name?: string })[]>(
+        '/branches?select=id,name,short_name',
+        { useServiceRole: true },
+      ),
       supabaseRestRequest<RawSemesterRow[]>('/semesters?select=id,label', { useServiceRole: true }),
       fetchReportsSafe(),
     ]);
@@ -999,6 +1003,9 @@ export async function getAdminResourcesList(): Promise<AdminResourceListItem[]> 
   const catMap = new Map((catsRes.data ?? []).map((c) => [c.id, c.name]));
   const colMap = new Map((collegesRes.data ?? []).map((c) => [c.id, c.short_name]));
   const brMap = new Map((branchesRes.data ?? []).map((b) => [b.id, b.name]));
+  const brShortMap = new Map(
+    (branchesRes.data ?? []).map((b) => [b.id, b.short_name || b.name]),
+  );
   const semMap = new Map((semRes.data ?? []).map((s) => [s.id, s.label]));
 
   const reportCountMap = new Map<string, number>();
@@ -1024,7 +1031,10 @@ export async function getAdminResourcesList(): Promise<AdminResourceListItem[]> 
       description: r.description,
       categoryName: catMap.get(r.category_id) ?? 'Material',
       collegeShortName: colMap.get(r.college_id) ?? 'Campus',
+      branchId: r.branch_id,
       branchName: brMap.get(r.branch_id) ?? 'Branch',
+      branchShortName: brShortMap.get(r.branch_id) ?? brMap.get(r.branch_id) ?? 'Branch',
+      isCollegeWide: Boolean(r.is_college_wide),
       semesterLabel: semMap.get(r.semester_id) ?? `Sem ${r.semester_id}`,
       subjectName: r.subject_name,
       uploaderId: r.uploader_id,
