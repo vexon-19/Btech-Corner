@@ -229,6 +229,56 @@ export function DocumentPreviewViewer({
   const [copied, setCopied] = useState(false);
   const stageContainerRef = useRef<HTMLDivElement | null>(null);
 
+  const parsePreviewResponse = useCallback(
+    async (res: Response): Promise<{ ok: true; data: DocumentPreviewPayload } | { ok: false; message: string }> => {
+      const contentType = res.headers.get('content-type') || 'unknown';
+      const contentLength = res.headers.get('content-length') || 'unknown';
+      const rawText = await res.text();
+      let parsed: (DocumentPreviewPayload & { error?: string; code?: string }) | null = null;
+      if (rawText.trim().length > 0) {
+        try {
+          parsed = JSON.parse(rawText) as DocumentPreviewPayload & { error?: string; code?: string };
+        } catch {
+          parsed = null;
+        }
+      }
+
+      if (!res.ok) {
+        const message =
+          parsed?.error ||
+          (rawText.trim().length === 0
+            ? `Preview endpoint returned HTTP ${res.status} with an empty response.`
+            : `Preview endpoint returned HTTP ${res.status} (${contentType}).`);
+        console.error('[BTech Corner Preview API Error]', {
+          resourceId,
+          status: res.status,
+          contentType,
+          contentLength,
+          code: parsed?.code ?? null,
+          bodyPreview: parsed ? undefined : rawText.slice(0, 160),
+        });
+        return { ok: false, message };
+      }
+
+      if (!parsed || typeof parsed !== 'object' || !('kind' in parsed)) {
+        console.error('[BTech Corner Preview Invalid Payload]', {
+          resourceId,
+          status: res.status,
+          contentType,
+          contentLength,
+          bodyPreview: rawText.slice(0, 160),
+        });
+        return {
+          ok: false,
+          message: `Preview endpoint returned an unexpected response format (HTTP ${res.status}, ${contentType}).`,
+        };
+      }
+
+      return { ok: true, data: parsed };
+    },
+    [resourceId],
+  );
+
   const loadServerPreview = useCallback(async () => {
     setLoading(true);
     setError(null);
@@ -236,22 +286,24 @@ export function DocumentPreviewViewer({
     setImageTriedFallback(false);
     try {
       const res = await fetch(`/api/resources/${resourceId}/preview`, { cache: 'no-store' });
-      const json = (await res.json()) as DocumentPreviewPayload & { error?: string };
-      if (!res.ok) {
-        setError(json.error || 'Could not generate preview for this document.');
+      const result = await parsePreviewResponse(res);
+      if (!result.ok) {
+        setError(result.message);
         setPayload(null);
         return;
       }
-      setPayload(json);
+      setPayload(result.data);
       setSlideIdx(0);
       setSheetIdx(0);
-    } catch {
-      setError('Network issue while loading document preview. Please retry.');
+    } catch (err) {
+      const detail = err instanceof Error ? `${err.name}: ${err.message}` : 'Unknown fetch error';
+      console.error('[BTech Corner Preview Fetch Error]', { resourceId, detail });
+      setError(`Could not reach the preview endpoint (${detail.slice(0, 140)}). Please retry.`);
       setPayload(null);
     } finally {
       setLoading(false);
     }
-  }, [resourceId]);
+  }, [parsePreviewResponse, resourceId]);
 
   useEffect(() => {
     let active = true;
@@ -261,14 +313,14 @@ export function DocumentPreviewViewer({
       signal: controller.signal,
     })
       .then(async (res) => {
-        const json = (await res.json()) as DocumentPreviewPayload & { error?: string };
+        const result = await parsePreviewResponse(res);
         if (!active) return;
-        if (!res.ok) {
-          setError(json.error || 'Could not generate preview for this document.');
+        if (!result.ok) {
+          setError(result.message);
           setPayload(null);
           return;
         }
-        setPayload(json);
+        setPayload(result.data);
         setSlideIdx(0);
         setSheetIdx(0);
         setError(null);
@@ -277,7 +329,9 @@ export function DocumentPreviewViewer({
       })
       .catch((err) => {
         if (!active || (err instanceof Error && err.name === 'AbortError')) return;
-        setError('Network issue while loading document preview. Please retry.');
+        const detail = err instanceof Error ? `${err.name}: ${err.message}` : 'Unknown fetch error';
+        console.error('[BTech Corner Preview Fetch Error]', { resourceId, detail });
+        setError(`Could not reach the preview endpoint (${detail.slice(0, 140)}). Please retry.`);
         setPayload(null);
       })
       .finally(() => {
@@ -287,7 +341,7 @@ export function DocumentPreviewViewer({
       active = false;
       controller.abort();
     };
-  }, [resourceId]);
+  }, [parsePreviewResponse, resourceId]);
 
   // Keyboard navigation for PPTX slides
   useEffect(() => {

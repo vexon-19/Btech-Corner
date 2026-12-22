@@ -150,12 +150,30 @@ export function PdfCanvasViewer({
         setDocReadyVersion((v) => v + 1);
       } catch (err) {
         if (cancelled) return;
+        const errorName = err instanceof Error ? err.name : 'Error';
         const rawMsg = err instanceof Error ? err.message : 'Unable to load PDF document.';
+        let safeUrlTarget = 'invalid-url';
+        try {
+          const parsedUrl = new URL(previewUrl, window.location.origin);
+          safeUrlTarget = `${parsedUrl.origin}${parsedUrl.pathname}`;
+        } catch {
+          safeUrlTarget = 'relative-or-invalid-url';
+        }
+        console.error('[BTech Corner PDF.js Load Error]', {
+          resourceId,
+          target: safeUrlTarget,
+          workerSrc: '/pdfjs/pdf.worker.min.mjs',
+          errorName,
+          message: rawMsg.slice(0, 220),
+        });
         const isExpired = /401|403|expired|invalid|missing/i.test(rawMsg);
+        const isWorkerError = /worker|dynamically imported module|pdf\.worker/i.test(rawMsg);
         setError(
           isExpired
-            ? 'The secure preview link expired or could not be authorized. Click Retry to issue a fresh preview link.'
-            : `PDF renderer encountered an issue (${rawMsg.slice(0, 140)}). You can retry or switch to browser PDF fallback.`,
+            ? `The secure preview link expired or was rejected (${rawMsg.slice(0, 120)}). Click Retry to issue a fresh preview link.`
+            : isWorkerError
+              ? `PDF worker failed to initialize (${rawMsg.slice(0, 140)}). You can retry or switch to browser PDF fallback.`
+              : `PDF renderer encountered an issue (${errorName}: ${rawMsg.slice(0, 140)}). You can retry or switch to browser PDF fallback.`,
         );
         setLoadingDoc(false);
         setProgressPct(null);
@@ -186,7 +204,7 @@ export function PdfCanvasViewer({
         }
       }
     };
-  }, [previewUrl]);
+  }, [previewUrl, resourceId]);
 
   // Cleanup loaded PDF document task on unmount
   useEffect(() => {

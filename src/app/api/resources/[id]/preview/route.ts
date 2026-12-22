@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { isStaffRole } from '@/lib/admin-auth';
-import { buildDocumentPreviewPayload, detectDocumentFormat } from '@/lib/document-preview';
+import { detectDocumentFormat } from '@/lib/document-format';
 import { getResourceRawPaths } from '@/lib/resources';
 import {
   checkUnauthorizedAccessAndAlert,
@@ -17,7 +17,7 @@ import {
 export const dynamic = 'force-dynamic';
 
 const MAX_PREVIEW_PARSE_BYTES = 20 * 1024 * 1024; // 20 MB server parse safety limit
-const SIGNED_URL_TTL_SECONDS = 180;
+const SIGNED_URL_TTL_SECONDS = 300;
 
 const NO_STORE_HEADERS = {
   'X-Content-Type-Options': 'nosniff',
@@ -165,15 +165,17 @@ export async function GET(
       );
     }
 
-    // Legacy binary Office formats (.ppt, .doc, .xls) do not load huge binaries unnecessarily
+    // Legacy binary Office formats (.ppt, .doc, .xls) do not load heavy parsers or binaries
     if (detected === 'ppt' || detected === 'doc' || detected === 'xls' || detected === 'unknown') {
-      const payload = await buildDocumentPreviewPayload({
-        resourceId: raw.id,
-        buffer: Buffer.alloc(0),
-        mimeType: raw.fileMimeType,
-        filePath: raw.filePath,
-        allowDownload: raw.allowDownload,
-      });
+      const legacyMeta =
+        detected === 'ppt'
+          ? { label: 'Legacy PowerPoint (.ppt)', modern: '.pptx' }
+          : detected === 'doc'
+            ? { label: 'Legacy Word Document (.doc)', modern: '.docx' }
+            : detected === 'xls'
+              ? { label: 'Legacy Excel Workbook (.xls)', modern: '.xlsx' }
+              : null;
+
       await logResourceAccess({
         resourceId: raw.id,
         userId: ctx.userId,
@@ -183,7 +185,24 @@ export async function GET(
         ipHash: clientMeta.ipHash,
         userAgent: clientMeta.userAgent,
       });
-      return NextResponse.json(payload, { headers: NO_STORE_HEADERS });
+
+      return NextResponse.json(
+        legacyMeta
+          ? {
+              kind: 'unsupported_legacy',
+              extension: detected,
+              label: legacyMeta.label,
+              message: `Inline rendering for legacy binary .${detected} files requires LibreOffice on the server (not available in this runtime). Documents are never uploaded to third-party conversion services. Re-save as ${legacyMeta.modern} for full slide/document preview${raw.allowDownload ? ', or download the original file to view offline.' : '.'}`,
+            }
+          : {
+              kind: 'unsupported_legacy',
+              extension: detected,
+              label: 'Unsupported Preview Format',
+              message:
+                'Inline preview is not available for this file format. Private files are never sent to external third-party previewers.',
+            },
+        { headers: NO_STORE_HEADERS },
+      );
     }
 
     if (raw.fileSizeBytes > MAX_PREVIEW_PARSE_BYTES) {
@@ -200,7 +219,11 @@ export async function GET(
     const fileResult = await downloadPrivateResourceObject(raw.filePath);
     if (!fileResult.ok) {
       return NextResponse.json(
-        { error: fileResult.error || 'Could not retrieve document from private storage.' },
+        {
+          error: fileResult.error || 'Could not retrieve document from private storage.',
+          code: 'STORAGE_OBJECT_NOT_FOUND',
+          stage: 'storage_download',
+        },
         { status: 404, headers: NO_STORE_HEADERS },
       );
     }
@@ -208,6 +231,9 @@ export async function GET(
     const buffer = Buffer.from(await fileResult.data.arrayBuffer());
 
     try {
+      // Dynamically import Office/HTML parsers only when needed so PDF/image previews never
+      // pay the cold-start cost or risk parser-level crashes on serverless runtimes.
+      const { buildDocumentPreviewPayload } = await import('@/lib/document-preview');
       const payload = await buildDocumentPreviewPayload({
         resourceId: raw.id,
         buffer,
@@ -228,6 +254,7 @@ export async function GET(
 
       return NextResponse.json(payload, { headers: NO_STORE_HEADERS });
     } catch (err) {
+      const errorName = err instanceof Error ? err.name : 'Error';
       const message = err instanceof Error ? err.message : 'Preview generation failed.';
       if (message === 'FILE_TOO_LARGE_FOR_PREVIEW') {
         return NextResponse.json(
@@ -244,28 +271,35 @@ export async function GET(
         `[BTech Corner Preview Error] ${JSON.stringify({
           resourceId: raw.id,
           format: detected,
-          message: message.slice(0, 200),
+          stage: 'parser',
+          errorName,
+          message: message.slice(0, 240),
         })}`,
       );
 
       return NextResponse.json(
         {
-          error: `Could not render .${detected} preview safely. The file may be corrupted or password-protected.`,
+          error: `Could not render .${detected} preview safely (${errorName}). The file may be corrupted or password-protected.`,
           code: 'PREVIEW_PARSE_FAILED',
+          stage: 'parser',
         },
         { status: 422, headers: NO_STORE_HEADERS },
       );
     }
   } catch (err) {
+    const errorName = err instanceof Error ? err.name : 'Error';
     console.error(
       `[BTech Corner Preview Route Error] ${JSON.stringify({
+        stage: 'route_handler',
+        errorName,
         message: err instanceof Error ? err.message.slice(0, 240) : 'Unknown error',
       })}`,
     );
     return NextResponse.json(
       {
-        error: 'Unexpected server error while preparing document preview.',
+        error: `Unexpected server error while preparing document preview (${errorName}).`,
         code: 'PREVIEW_SERVER_ERROR',
+        stage: 'route_handler',
       },
       { status: 500, headers: NO_STORE_HEADERS },
     );

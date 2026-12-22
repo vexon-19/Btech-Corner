@@ -1,8 +1,9 @@
-import JSZip from 'jszip';
-import { XMLParser } from 'fast-xml-parser';
-import mammoth from 'mammoth';
-import ExcelJS from 'exceljs';
-import sanitizeHtml from 'sanitize-html';
+import type JSZip from 'jszip';
+import type ExcelJS from 'exceljs';
+import {
+  detectDocumentFormat,
+  type DetectedDocFormat,
+} from '@/lib/document-format';
 import type {
   DocumentPreviewPayload,
   PptxElement,
@@ -12,6 +13,8 @@ import type {
   PptxTextRun,
   SpreadsheetSheetPreview,
 } from '@/types/preview';
+
+export { detectDocumentFormat, type DetectedDocFormat };
 
 const MAX_PREVIEW_PARSE_BYTES = 20 * 1024 * 1024; // 20 MB server parse safety limit
 const MAX_PPTX_SLIDES = 80;
@@ -24,51 +27,7 @@ const MAX_SHEET_COLS = 40;
 const MAX_TEXT_BYTES = 200 * 1024;
 const EMU_PER_POINT = 12700;
 
-export type DetectedDocFormat =
-  | 'pdf'
-  | 'image'
-  | 'pptx'
-  | 'ppt'
-  | 'docx'
-  | 'doc'
-  | 'xlsx'
-  | 'xls'
-  | 'txt'
-  | 'csv'
-  | 'unknown';
-
-export function detectDocumentFormat(mimeType: string, filePath?: string | null): DetectedDocFormat {
-  const mime = (mimeType || '').toLowerCase().split(';')[0].trim();
-  const ext = (filePath || '').toLowerCase().split('?')[0].split('.').pop() || '';
-
-  if (mime === 'application/pdf' || ext === 'pdf') return 'pdf';
-  if (mime.startsWith('image/') || ['png', 'jpg', 'jpeg', 'webp'].includes(ext)) return 'image';
-  if (
-    mime === 'application/vnd.openxmlformats-officedocument.presentationml.presentation' ||
-    ext === 'pptx'
-  ) {
-    return 'pptx';
-  }
-  if (mime === 'application/vnd.ms-powerpoint' || ext === 'ppt') return 'ppt';
-  if (
-    mime === 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' ||
-    ext === 'docx'
-  ) {
-    return 'docx';
-  }
-  if (mime === 'application/msword' || ext === 'doc') return 'doc';
-  if (
-    mime === 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' ||
-    ext === 'xlsx'
-  ) {
-    return 'xlsx';
-  }
-  if (mime === 'application/vnd.ms-excel' && ext !== 'csv') return 'xls';
-  if (ext === 'xls') return 'xls';
-  if (mime === 'text/csv' || mime === 'application/csv' || ext === 'csv') return 'csv';
-  if (mime === 'text/plain' || ext === 'txt') return 'txt';
-  return 'unknown';
-}
+let activeXmlParse: ((xmlText: string) => Record<string, unknown>) | null = null;
 
 function asArray<T>(val: T | T[] | undefined | null): T[] {
   if (val === undefined || val === null) return [];
@@ -158,14 +117,10 @@ function imageMimeFromPath(path: string): string | null {
 }
 
 function parseXml(xmlText: string): Record<string, unknown> {
-  const parser = new XMLParser({
-    ignoreAttributes: false,
-    attributeNamePrefix: '@_',
-    parseTagValue: false,
-    trimValues: false,
-    processEntities: false,
-  });
-  return parser.parse(xmlText) as Record<string, unknown>;
+  if (!activeXmlParse) {
+    throw new Error('XML parser not initialized.');
+  }
+  return activeXmlParse(xmlText);
 }
 
 function extractParagraphsFromTxBody(
@@ -330,7 +285,20 @@ async function parsePptxPreview(buffer: Buffer): Promise<DocumentPreviewPayload>
     throw new Error('FILE_TOO_LARGE_FOR_PREVIEW');
   }
 
-  const zip = await JSZip.loadAsync(buffer);
+  const [{ default: JSZipCtor }, { XMLParser }] = await Promise.all([
+    import('jszip'),
+    import('fast-xml-parser'),
+  ]);
+  const xmlParser = new XMLParser({
+    ignoreAttributes: false,
+    attributeNamePrefix: '@_',
+    parseTagValue: false,
+    trimValues: false,
+    processEntities: false,
+  });
+  activeXmlParse = (xmlText: string) => xmlParser.parse(xmlText) as Record<string, unknown>;
+
+  const zip = await JSZipCtor.loadAsync(buffer);
   const presFile = zip.file('ppt/presentation.xml');
   if (!presFile) {
     throw new Error('Invalid PowerPoint (.pptx) package: missing presentation.xml');
@@ -626,6 +594,13 @@ async function parseDocxPreview(buffer: Buffer): Promise<DocumentPreviewPayload>
     throw new Error('FILE_TOO_LARGE_FOR_PREVIEW');
   }
 
+  const [mammothMod, sanitizeMod] = await Promise.all([
+    import('mammoth'),
+    import('sanitize-html'),
+  ]);
+  const mammoth = mammothMod.default ?? mammothMod;
+  const sanitizeHtml = sanitizeMod.default ?? sanitizeMod;
+
   const result = await mammoth.convertToHtml(
     { buffer },
     {
@@ -710,7 +685,9 @@ async function parseXlsxPreview(buffer: Buffer): Promise<DocumentPreviewPayload>
     throw new Error('FILE_TOO_LARGE_FOR_PREVIEW');
   }
 
-  const workbook = new ExcelJS.Workbook();
+  const excelMod = await import('exceljs');
+  const ExcelJSLib = excelMod.default ?? excelMod;
+  const workbook = new ExcelJSLib.Workbook();
   const ab = buffer.buffer.slice(buffer.byteOffset, buffer.byteOffset + buffer.byteLength) as ArrayBuffer;
   await workbook.xlsx.load(ab);
 
