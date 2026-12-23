@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { isStaffRole } from '@/lib/admin-auth';
 import { queryLibraryResourcesPaginated } from '@/lib/resources';
 import { getAuthenticatedContext } from '@/lib/supabase/session';
+import { isUnverifiedCollegeSentinel } from '@/lib/universities';
 import type { ResourceSortOption, UploadDateWindow } from '@/types/resources';
 
 export const dynamic = 'force-dynamic';
@@ -29,6 +30,7 @@ export async function GET(request: Request) {
   }
 
   const { searchParams } = new URL(request.url);
+  const scopeParam = searchParams.get('scope');
 
   const sortParam = searchParams.get('sort');
   const sort: ResourceSortOption =
@@ -45,10 +47,45 @@ export async function GET(request: Request) {
   const limit = Number.isFinite(limitRaw) ? Math.max(1, Math.min(limitRaw, 60)) : 24;
   const offset = Number.isFinite(offsetRaw) ? Math.max(0, offsetRaw) : 0;
 
+  let resolvedCollegeId = searchParams.get('collegeId') ?? '';
+  let resolvedUniversityId = searchParams.get('universityId') ?? '';
+
+  // When scope=college, always derive college & university strictly from the live
+  // authenticated Supabase profile so updates reflect automatically and cannot be spoofed.
+  if (scopeParam === 'college') {
+    const isCollegeUnverified = isUnverifiedCollegeSentinel(
+      ctx.college.code,
+      ctx.profile.collegeVerificationStatus,
+    );
+    const savedCollegeId = !isCollegeUnverified && ctx.college.id ? ctx.college.id : '';
+    const savedUniversityId = ctx.profile.universityId || ctx.college.universityId || '';
+
+    if (!savedCollegeId || !savedUniversityId) {
+      return NextResponse.json(
+        {
+          resources: [],
+          totalCount: 0,
+          limit,
+          offset,
+          hasMore: false,
+          error: null,
+          code: 'INCOMPLETE_ACADEMIC_PROFILE',
+        },
+        { status: 200, headers: NO_STORE_HEADERS },
+      );
+    }
+
+    resolvedCollegeId = savedCollegeId;
+    resolvedUniversityId = savedUniversityId;
+  } else if (scopeParam === 'all') {
+    resolvedCollegeId = '';
+    resolvedUniversityId = '';
+  }
+
   const result = await queryLibraryResourcesPaginated(ctx, {
     q: searchParams.get('q') ?? '',
-    collegeId: searchParams.get('collegeId') ?? '',
-    universityId: searchParams.get('universityId') ?? '',
+    collegeId: resolvedCollegeId,
+    universityId: resolvedUniversityId,
     branchId: searchParams.get('branchId') ?? '',
     semesterId: searchParams.get('semesterId') ?? '',
     subject: searchParams.get('subject') ?? '',

@@ -83,10 +83,17 @@ interface DbCollegeRow {
   city: string;
   state: string;
   country?: string;
+  university_id?: string | null;
   website_url?: string | null;
   logo_url?: string | null;
   college_type?: string;
   description?: string;
+}
+
+interface DbUniversitySummaryRow {
+  id: string;
+  name: string;
+  short_name: string;
 }
 
 interface DbBranchRow {
@@ -108,6 +115,7 @@ interface DbProfileJoinedRow extends DbProfileBaseRow {
   colleges: DbCollegeRow | null;
   branches: DbBranchRow | null;
   semesters: DbSemesterRow | null;
+  universities?: DbUniversitySummaryRow | null;
 }
 
 const PROFILE_BASE_SELECT =
@@ -185,6 +193,7 @@ function resolveCollegeOption(
       city: joined.city,
       state: joined.state,
       country: joined.country ?? 'India',
+      universityId: joined.university_id ?? null,
       websiteUrl: joined.website_url ?? null,
       logoUrl: joined.logo_url ?? null,
       collegeType: joined.college_type ?? 'Engineering Institute',
@@ -411,8 +420,8 @@ export async function getAuthSessionState(preResolved?: {
 
   const [initialProfileRes, privateRes] = await Promise.all([
     supabaseRestRequest<DbProfileJoinedRow[]>(
-      `/profiles?id=eq.${encodeURIComponent(userId)}&select=${PROFILE_BASE_SELECT},colleges(id,code,name,short_name,city,state,country,website_url,logo_url,college_type,description),branches(id,college_id,code,name,short_name,total_semesters),semesters(id,number,label)`,
-      { accessToken: activeToken, expectedErrorCodes: ['42703', 'PGRST204'] },
+      `/profiles?id=eq.${encodeURIComponent(userId)}&select=${PROFILE_BASE_SELECT},colleges(id,code,name,short_name,city,state,country,university_id,website_url,logo_url,college_type,description),branches(id,college_id,code,name,short_name,total_semesters),semesters(id,number,label),universities!profiles_university_id_fkey(id,name,short_name)`,
+      { accessToken: activeToken, expectedErrorCodes: ['42703', 'PGRST204', 'PGRST200'] },
     ),
     supabaseRestRequest<DbPrivateRow[]>(
       `/student_private_details?user_id=eq.${encodeURIComponent(userId)}&select=user_id,email,contact_number,enrollment_number`,
@@ -421,6 +430,16 @@ export async function getAuthSessionState(preResolved?: {
   ]);
 
   let profileRes = initialProfileRes;
+
+  if (
+    profileRes.error &&
+    (profileRes.code === '42703' || profileRes.code === 'PGRST204' || profileRes.code === 'PGRST200')
+  ) {
+    profileRes = await supabaseRestRequest<DbProfileJoinedRow[]>(
+      `/profiles?id=eq.${encodeURIComponent(userId)}&select=${PROFILE_BASE_SELECT},colleges(id,code,name,short_name,city,state,country,website_url,logo_url,college_type,description),branches(id,college_id,code,name,short_name,total_semesters),semesters(id,number,label)`,
+      { accessToken: activeToken, expectedErrorCodes: ['42703', 'PGRST204'] },
+    );
+  }
 
   if (profileRes.error && (profileRes.code === '42703' || profileRes.code === 'PGRST204')) {
     profileRes = await supabaseRestRequest<DbProfileJoinedRow[]>(
@@ -565,6 +584,27 @@ export async function getAuthSessionState(preResolved?: {
     reason: row.suspension_reason ?? null,
   });
 
+  const resolvedUniversityId = row.university_id ?? row.colleges?.university_id ?? null;
+  let resolvedUniversityName: string | null = row.universities?.name
+    ? row.universities.short_name && row.universities.short_name !== row.universities.name
+      ? `${row.universities.name} (${row.universities.short_name})`
+      : row.universities.name
+    : null;
+
+  if (!resolvedUniversityName && resolvedUniversityId) {
+    const univLookup = await supabaseRestRequest<DbUniversitySummaryRow[]>(
+      `/universities?id=eq.${encodeURIComponent(resolvedUniversityId)}&select=id,name,short_name&limit=1`,
+      { accessToken: activeToken, expectedErrorCodes: ['42P01', 'PGRST205'] },
+    );
+    const uRow = univLookup.data?.[0];
+    if (uRow?.name) {
+      resolvedUniversityName =
+        uRow.short_name && uRow.short_name !== uRow.name
+          ? `${uRow.name} (${uRow.short_name})`
+          : uRow.name;
+    }
+  }
+
   const profile: StudentProfile = {
     id: row.id,
     fullName: row.full_name,
@@ -574,6 +614,7 @@ export async function getAuthSessionState(preResolved?: {
     bio: row.bio,
     collegeId: row.college_id,
     universityId: row.university_id ?? null,
+    universityName: resolvedUniversityName,
     collegeNameRaw: row.college_name_raw ?? null,
     collegeVerificationStatus: row.college_verification_status ?? 'verified',
     branchId: row.branch_id,

@@ -27,7 +27,6 @@ import { IdentityBadge } from '@/components/ui/IdentityBadge';
 import { deduplicateBranches } from '@/lib/branch-utils';
 import { RESOURCE_TYPES } from '@/lib/validations/resource';
 import type { AcademicCatalog } from '@/types/auth';
-import type { UniversityOption } from '@/lib/universities';
 import type {
   LibraryResourceItem,
   ResourceCategoryOption,
@@ -46,10 +45,12 @@ interface ResourceLibraryBrowserProps {
   initialScope?: 'college' | 'all';
   categories: ResourceCategoryOption[];
   catalog: AcademicCatalog;
-  universities?: UniversityOption[];
   studentContext?: {
     collegeId: string;
     collegeName?: string;
+    universityId?: string;
+    universityName?: string;
+    hasCompleteAcademicScope?: boolean;
     collegeVerificationStatus?: 'unverified' | 'matched' | 'verified';
     isCollegeUnverified?: boolean;
     branchId: string;
@@ -64,7 +65,6 @@ const EXPANDED_PAGE_LIMIT = 60;
 function hasActiveFilterCriteria(filters: ResourceLibraryFilters): boolean {
   return Boolean(
     filters.q.trim() ||
-      filters.universityId ||
       filters.branchId ||
       filters.semesterId ||
       filters.categoryId ||
@@ -97,7 +97,6 @@ export function ResourceLibraryBrowser({
   initialScope = 'all',
   categories,
   catalog,
-  universities = [],
   studentContext,
 }: ResourceLibraryBrowserProps) {
   const router = useRouter();
@@ -118,7 +117,6 @@ export function ResourceLibraryBrowser({
 
   const [q, setQ] = useState(initialFilters.q);
   const [collegeId, setCollegeId] = useState(initialFilters.collegeId);
-  const [universityId, setUniversityId] = useState(initialFilters.universityId ?? '');
   const [branchId, setBranchId] = useState(initialFilters.branchId);
   const [semesterId, setSemesterId] = useState(initialFilters.semesterId);
   const [categoryId, setCategoryId] = useState(initialFilters.categoryId);
@@ -145,8 +143,6 @@ export function ResourceLibraryBrowser({
   const activeFilterCount = useMemo(() => {
     let count = 0;
     if (q.trim()) count += 1;
-    if (collegeId) count += 1;
-    if (universityId) count += 1;
     if (branchId) count += 1;
     if (semesterId) count += 1;
     if (categoryId) count += 1;
@@ -157,8 +153,6 @@ export function ResourceLibraryBrowser({
     return count;
   }, [
     q,
-    collegeId,
-    universityId,
     branchId,
     semesterId,
     categoryId,
@@ -173,7 +167,6 @@ export function ResourceLibraryBrowser({
       hasActiveFilterCriteria({
         q,
         collegeId,
-        universityId,
         branchId,
         semesterId,
         categoryId,
@@ -186,7 +179,6 @@ export function ResourceLibraryBrowser({
     [
       q,
       collegeId,
-      universityId,
       branchId,
       semesterId,
       categoryId,
@@ -207,10 +199,8 @@ export function ResourceLibraryBrowser({
       limitOverride?: number,
     ) => {
       const params = new URLSearchParams();
-      if (targetScope === 'all') params.set('scope', 'all');
+      params.set('scope', targetScope);
       if (filters.q.trim()) params.set('q', filters.q.trim());
-      if (filters.collegeId) params.set('collegeId', filters.collegeId);
-      if (filters.universityId) params.set('universityId', filters.universityId);
       if (filters.branchId) params.set('branchId', filters.branchId);
       if (filters.semesterId) params.set('semesterId', filters.semesterId);
       if (filters.categoryId) params.set('categoryId', filters.categoryId);
@@ -256,7 +246,6 @@ export function ResourceLibraryBrowser({
       const next: ResourceLibraryFilters = {
         q,
         collegeId,
-        universityId,
         branchId,
         semesterId,
         categoryId,
@@ -292,8 +281,12 @@ export function ResourceLibraryBrowser({
 
       setFetchError(null);
 
-      // If student selected My College Resources but their college is unverified/missing, avoid wrong matches
-      if (resolvedScope === 'college' && studentContext && !studentContext.collegeId) {
+      // Avoid showing unrelated resources if student's profile is missing college or university
+      if (
+        resolvedScope === 'college' &&
+        studentContext &&
+        (studentContext.hasCompleteAcademicScope === false || !studentContext.collegeId || !studentContext.universityId)
+      ) {
         setResources([]);
         setTotalCount(0);
         setHasMore(false);
@@ -363,7 +356,6 @@ export function ResourceLibraryBrowser({
     [
       q,
       collegeId,
-      universityId,
       branchId,
       semesterId,
       categoryId,
@@ -425,7 +417,6 @@ export function ResourceLibraryBrowser({
     const empty: ResourceLibraryFilters = {
       q: '',
       collegeId: defaultCollegeId,
-      universityId: '',
       branchId: '',
       semesterId: '',
       categoryId: '',
@@ -438,7 +429,6 @@ export function ResourceLibraryBrowser({
     prevTextQueryRef.current = '\0';
     setQ('');
     setCollegeId(defaultCollegeId);
-    setUniversityId('');
     setBranchId('');
     setSemesterId('');
     setCategoryId('');
@@ -457,11 +447,10 @@ export function ResourceLibraryBrowser({
       nextScope === 'college' ? studentContext?.collegeId || '' : '';
     setScope(nextScope);
     setCollegeId(nextCollegeId);
-    setUniversityId('');
     setBranchId('');
     setIsExpanded(false);
     void fetchFiltered(
-      { collegeId: nextCollegeId, universityId: '', branchId: '' },
+      { collegeId: nextCollegeId, branchId: '' },
       { nextScope, expanded: false },
     );
   };
@@ -518,33 +507,39 @@ export function ResourceLibraryBrowser({
           )}
         </div>
 
-        {scope === 'college' && studentContext && !studentContext.collegeId && (
-          <div
-            role="status"
-            className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-500/35 bg-amber-500/10 p-3.5 text-xs text-amber-800 dark:text-amber-300"
-          >
-            <p>
-              {studentContext.collegeName
-                ? `Your college "${studentContext.collegeName}" is pending verification. Once verified, its private resources will appear here automatically.`
-                : 'Complete your university and college information in your profile to unlock My College Resources.'}
-            </p>
-            <div className="flex flex-wrap gap-2">
-              <Link
-                href="/profile"
-                className="rounded-full border border-amber-500/40 bg-[var(--glass-surface-strong)] px-3 py-1 font-semibold text-[var(--text-primary)]"
-              >
-                Open Profile
-              </Link>
-              <button
-                type="button"
-                onClick={() => handleScopeSwitch('all')}
-                className="rounded-full bg-[var(--accent)] px-3 py-1 font-semibold text-white"
-              >
-                Browse All Resources
-              </button>
+        {scope === 'college' &&
+          studentContext &&
+          (studentContext.hasCompleteAcademicScope === false ||
+            !studentContext.collegeId ||
+            !studentContext.universityId) && (
+            <div
+              role="status"
+              className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-500/35 bg-amber-500/10 p-3.5 text-xs text-amber-800 dark:text-amber-300"
+            >
+              <p>
+                {studentContext.collegeId && !studentContext.universityId
+                  ? 'Your profile does not include a university yet. Complete your academic profile to view My College Resources.'
+                  : studentContext.collegeName
+                    ? `Your college "${studentContext.collegeName}" is pending verification. Once verified, its resources will appear here automatically.`
+                    : 'Your profile does not contain a college and university yet. Please complete your academic profile to unlock My College Resources.'}
+              </p>
+              <div className="flex flex-wrap gap-2">
+                <Link
+                  href="/profile"
+                  className="rounded-full border border-amber-500/40 bg-[var(--glass-surface-strong)] px-3 py-1 font-semibold text-[var(--text-primary)]"
+                >
+                  Open Profile
+                </Link>
+                <button
+                  type="button"
+                  onClick={() => handleScopeSwitch('all')}
+                  className="rounded-full bg-[var(--accent)] px-3 py-1 font-semibold text-white"
+                >
+                  Browse All Resources
+                </button>
+              </div>
             </div>
-          </div>
-        )}
+          )}
 
         <form onSubmit={handleSearchSubmit} className="space-y-5">
           <div className="flex flex-col gap-3 md:flex-row">
@@ -615,42 +610,24 @@ export function ResourceLibraryBrowser({
                 {scope === 'college' && studentContext ? (
                   <>
                     <Building2 className="h-3.5 w-3.5 shrink-0 text-[var(--accent)]" aria-hidden="true" />
-                    <span className="truncate">
+                    <span
+                      className="truncate"
+                      title={[studentContext.collegeName, studentContext.universityName]
+                        .filter(Boolean)
+                        .join(' · ')}
+                    >
                       {studentContext.collegeName || 'My College'}
+                      {studentContext.universityName ? ` · ${studentContext.universityName}` : ''}
                     </span>
                   </>
                 ) : (
                   <>
                     <Globe2 className="h-3.5 w-3.5 shrink-0 text-[var(--accent)]" aria-hidden="true" />
-                    <span className="truncate">All Colleges (India)</span>
+                    <span className="truncate">All Colleges &amp; Universities</span>
                   </>
                 )}
               </div>
             </div>
-
-            {scope === 'all' && universities.length > 0 && (
-              <div>
-                <label className="mb-1 block font-mono text-[10px] uppercase text-[var(--text-muted)]">
-                  University
-                </label>
-                <select
-                  value={universityId}
-                  onChange={(e) => {
-                    const val = e.target.value;
-                    setUniversityId(val);
-                    void fetchFiltered({ universityId: val });
-                  }}
-                  className={controlClass}
-                >
-                  <option value="">All Universities</option>
-                  {universities.map((u) => (
-                    <option key={u.id} value={u.id}>
-                      {u.shortName ? `${u.shortName} — ${u.name}` : u.name}
-                    </option>
-                  ))}
-                </select>
-              </div>
-            )}
 
             <div>
               <label className="mb-1 block font-mono text-[10px] uppercase text-[var(--text-muted)]">

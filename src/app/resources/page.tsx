@@ -3,7 +3,7 @@ import { ContextualGuestAccess } from '@/components/auth/ContextualGuestAccess';
 import { getAcademicCatalog } from '@/lib/academics';
 import { getResourceCategories, queryLibraryResourcesPaginated } from '@/lib/resources';
 import { getAuthenticatedContext } from '@/lib/supabase/session';
-import { getUniversitiesList, isUnverifiedCollegeSentinel } from '@/lib/universities';
+import { isUnverifiedCollegeSentinel } from '@/lib/universities';
 import { ResourceLibraryBrowser } from '@/features/resources/ResourceLibraryBrowser';
 import type { ResourceLibraryFilters, ResourceSortOption, UploadDateWindow } from '@/types/resources';
 
@@ -23,7 +23,6 @@ interface ResourcesPageProps {
     category?: string;
     categoryId?: string;
     collegeId?: string;
-    universityId?: string;
     branchId?: string;
     semesterId?: string;
     academicYear?: string;
@@ -49,10 +48,9 @@ export default async function ResourcesPage({ searchParams }: ResourcesPageProps
     return <ContextualGuestAccess variant="resources" nextPath={nextPath} />;
   }
 
-  const [categories, catalog, universitiesData] = await Promise.all([
+  const [categories, catalog] = await Promise.all([
     getResourceCategories(),
     getAcademicCatalog(),
-    getUniversitiesList(),
   ]);
 
   const matchedCat = categories.find((c) => c.slug === params.category);
@@ -67,15 +65,22 @@ export default async function ResourcesPage({ searchParams }: ResourcesPageProps
   const studentDisplayCollege =
     ctx.profile.collegeNameRaw?.trim() || ctx.college.shortName || ctx.college.name || '';
   const hasVerifiedOrMatchedCollege = Boolean(!isCollegeUnverified && ctx.college.id);
+  const savedUniversityId = ctx.profile.universityId || ctx.college.universityId || '';
+  const studentDisplayUniversity = ctx.profile.universityName?.trim() || '';
+  const hasCompleteAcademicScope = Boolean(hasVerifiedOrMatchedCollege && savedUniversityId);
 
-  // Default signed-in students to "My College Resources" automatically (no manual dropdown needed)
+  // Default signed-in students to "My College Resources" automatically using saved college + university IDs
   const initialScope: 'college' | 'all' =
     params.scope === 'all' ? 'all' : 'college';
 
   const resolvedCollegeId =
-    initialScope === 'college' && hasVerifiedOrMatchedCollege
+    initialScope === 'college' && hasCompleteAcademicScope
       ? ctx.college.id
-      : params.collegeId ?? '';
+      : '';
+  const resolvedUniversityId =
+    initialScope === 'college' && hasCompleteAcademicScope
+      ? savedUniversityId
+      : '';
 
   const sort: ResourceSortOption =
     params.sort === 'downloads' || params.sort === 'helpful' || params.sort === 'oldest'
@@ -89,7 +94,7 @@ export default async function ResourcesPage({ searchParams }: ResourcesPageProps
   const initialFilters: ResourceLibraryFilters = {
     q: params.q ?? '',
     collegeId: resolvedCollegeId,
-    universityId: initialScope === 'all' ? (params.universityId ?? '') : '',
+    universityId: resolvedUniversityId,
     branchId: params.branchId ?? '',
     semesterId: params.semesterId ?? '',
     subject: params.subject ?? '',
@@ -102,7 +107,6 @@ export default async function ResourcesPage({ searchParams }: ResourcesPageProps
 
   const hasInitialActiveFilters = Boolean(
     initialFilters.q.trim() ||
-      initialFilters.universityId ||
       initialFilters.branchId ||
       initialFilters.semesterId ||
       initialFilters.subject.trim() ||
@@ -117,9 +121,9 @@ export default async function ResourcesPage({ searchParams }: ResourcesPageProps
   // Deep-linked searches or filters query up to 60 matching entries across all approved resources.
   const initialLimit = hasInitialActiveFilters ? 60 : 3;
 
-  // Avoid fetching random college resources if student's college is missing/unverified in My College mode
+  // Never silently return unrelated college/university resources when profile scope is incomplete
   const initialResult =
-    initialScope === 'college' && !hasVerifiedOrMatchedCollege
+    initialScope === 'college' && !hasCompleteAcademicScope
       ? { items: [], totalCount: 0, limit: initialLimit, offset: 0, hasMore: false, error: null }
       : await queryLibraryResourcesPaginated(ctx, {
           ...initialFilters,
@@ -143,9 +147,9 @@ export default async function ResourcesPage({ searchParams }: ResourcesPageProps
             Verified Engineering Materials
           </h1>
           <p className="mt-3 max-w-2xl text-sm leading-relaxed text-[var(--text-secondary)]">
-            {hasVerifiedOrMatchedCollege
-              ? `Automatically personalized for ${studentDisplayCollege}. Switch anytime between My College Resources and All Resources across India.`
-              : 'Explore moderated notes, previous year papers, practical manuals, lab records, and study materials across engineering colleges in India.'}
+            {hasCompleteAcademicScope
+              ? `Automatically personalized for ${studentDisplayCollege}${studentDisplayUniversity ? ` · ${studentDisplayUniversity}` : ''}. Switch anytime between My College Resources and All Resources across India.`
+              : 'Complete your college and university in your academic profile to unlock My College Resources, or switch to All Resources to explore across India.'}
           </p>
         </div>
 
@@ -158,10 +162,12 @@ export default async function ResourcesPage({ searchParams }: ResourcesPageProps
           initialScope={initialScope}
           categories={categories}
           catalog={catalog}
-          universities={universitiesData.universities}
           studentContext={{
             collegeId: hasVerifiedOrMatchedCollege ? ctx.college.id : '',
             collegeName: studentDisplayCollege,
+            universityId: savedUniversityId,
+            universityName: studentDisplayUniversity,
+            hasCompleteAcademicScope,
             collegeVerificationStatus: ctx.profile.collegeVerificationStatus ?? 'verified',
             isCollegeUnverified,
             branchId: ctx.branch.id,
