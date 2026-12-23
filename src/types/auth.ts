@@ -10,6 +10,7 @@ export interface CollegeOption {
   city: string;
   state: string;
   country?: string;
+  universityId?: string | null;
   websiteUrl?: string | null;
   logoUrl?: string | null;
   collegeType?: string;

@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useCallback, useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useForm, useWatch } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -21,9 +21,9 @@ import {
   DEFAULT_DEGREE_NAME_BY_COURSE,
   ENGINEERING_BRANCH_PRESETS,
 } from '@/data/india-directory';
+import { deduplicateBranches } from '@/lib/branch-utils';
 import type { AcademicCatalog } from '@/types/auth';
 import type { UniversityOption } from '@/lib/universities';
-import { useAcademicCatalogSync } from '@/hooks/useAcademicCatalogSync';
 import {
   registerSchema,
   type RegisterFormInput,
@@ -78,8 +78,9 @@ export function RegisterForm({
   const [avatarError, setAvatarError] = useState<string | null>(null);
 
   const defaultCollege = catalog.colleges[0];
-  const defaultCollegeId = defaultCollege?.id ?? '';
-  const defaultBranches = catalog.branches.filter((b) => b.collegeId === defaultCollegeId);
+  const defaultBranches = deduplicateBranches(catalog.branches, {
+    collegeId: defaultCollege?.id,
+  });
 
   const {
     register,
@@ -98,11 +99,11 @@ export function RegisterForm({
       password: '',
       confirmPassword: '',
       country: 'India',
-      stateName: defaultCollege?.state || 'Madhya Pradesh',
-      cityName: defaultCollege?.city || 'Indore',
+      stateName: '',
+      cityName: '',
       universityId: '',
       collegeName: '',
-      collegeId: defaultCollegeId,
+      collegeId: '',
       courseType: 'B.Tech',
       degreeName: DEFAULT_DEGREE_NAME_BY_COURSE['B.Tech'],
       departmentName: defaultBranches[0]?.name ?? 'Computer Science & Engineering',
@@ -123,7 +124,6 @@ export function RegisterForm({
   });
 
   const selectedCollegeId = useWatch({ control, name: 'collegeId' }) || '';
-  const selectedBranchId = useWatch({ control, name: 'branchId' }) || '';
   const selectedUniversityId = useWatch({ control, name: 'universityId' }) || '';
   const collegeNameValue = useWatch({ control, name: 'collegeName' }) || '';
   const stateName = useWatch({ control, name: 'stateName' }) || '';
@@ -135,28 +135,31 @@ export function RegisterForm({
 
   const usernameStatus = useUsernameCheck(usernameValue);
 
-  const syncCollegeId = useCallback(
-    (id: string) => setValue('collegeId', id, { shouldValidate: false }),
-    [setValue],
-  );
-  const syncBranchId = useCallback(
-    (id: string) => setValue('branchId', id, { shouldValidate: false }),
-    [setValue],
-  );
+  const [liveCatalog, setLiveCatalog] = useState<AcademicCatalog>(catalog);
+  const [isRefreshing, setIsRefreshing] = useState(false);
+  const isUsingFallbackCatalog = liveCatalog.source === 'default-seed';
 
-  const {
-    catalog: liveCatalog,
-    filteredBranches,
-    isRefreshing,
-    isUsingFallbackCatalog,
-    refreshCatalog,
-  } = useAcademicCatalogSync({
-    initialCatalog: catalog,
-    selectedCollegeId,
-    selectedBranchId,
-    onSyncCollegeId: syncCollegeId,
-    onSyncBranchId: syncBranchId,
-  });
+  const refreshCatalog = async () => {
+    setIsRefreshing(true);
+    try {
+      const res = await fetch('/api/academics/options', { cache: 'no-store' });
+      if (!res.ok) return;
+      const next = (await res.json()) as AcademicCatalog;
+      if (Array.isArray(next.colleges) && next.colleges.length > 0) {
+        setLiveCatalog(next);
+      }
+    } finally {
+      setIsRefreshing(false);
+    }
+  };
+
+  const filteredBranches = useMemo(
+    () =>
+      deduplicateBranches(liveCatalog.branches, {
+        collegeId: selectedCollegeId || undefined,
+      }),
+    [liveCatalog.branches, selectedCollegeId],
+  );
 
   const handleAvatarChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     setAvatarError(null);
@@ -183,10 +186,13 @@ export function RegisterForm({
     reader.readAsDataURL(file);
   };
 
-  const handleUniversitySelected = (univId: string, univ: UniversityOption | null) => {
+  const handleUniversitySelected = (univId: string) => {
     setValue('universityId', univId, { shouldValidate: true });
-    if (univ?.stateName && !stateName) setValue('stateName', univ.stateName, { shouldValidate: true });
-    if (univ?.cityName && !cityName) setValue('cityName', univ.cityName, { shouldValidate: true });
+  };
+
+  const handleCollegeSelected = (colId: string, colName: string) => {
+    setValue('collegeId', colId, { shouldValidate: false });
+    setValue('collegeName', colName, { shouldValidate: Boolean(colName) });
   };
 
   const passwordRules = [
@@ -567,11 +573,13 @@ export function RegisterForm({
             stateName={stateName}
             cityName={cityName}
             selectedUniversityId={selectedUniversityId}
+            selectedCollegeId={selectedCollegeId}
             collegeName={collegeNameValue}
-            onChangeState={(next) => setValue('stateName', next, { shouldValidate: true })}
-            onChangeCity={(next) => setValue('cityName', next, { shouldValidate: true })}
+            onChangeState={(next) => setValue('stateName', next, { shouldValidate: Boolean(next) })}
+            onChangeCity={(next) => setValue('cityName', next, { shouldValidate: Boolean(next) })}
             onSelectUniversity={handleUniversitySelected}
-            onChangeCollegeName={(next) => setValue('collegeName', next, { shouldValidate: true })}
+            onSelectCollege={handleCollegeSelected}
+            onChangeCollegeName={(next) => setValue('collegeName', next, { shouldValidate: Boolean(next) })}
             universityError={errors.universityId?.message}
             collegeNameError={errors.collegeName?.message}
             stateError={errors.stateName?.message}

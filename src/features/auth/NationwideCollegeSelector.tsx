@@ -1,25 +1,62 @@
 'use client';
 
-import React, { useMemo, useState } from 'react';
-import { Building2, CheckCircle2, ChevronDown, Globe, GraduationCap, Search, X } from 'lucide-react';
+import React, { useEffect, useMemo, useState } from 'react';
+import {
+  AlertCircle,
+  Building2,
+  Globe,
+  GraduationCap,
+  MapPin,
+  RotateCcw,
+} from 'lucide-react';
 import { INDIA_STATES_AND_UTS } from '@/data/india-directory';
+import {
+  SearchableGlassSelect,
+  type SearchableOption,
+} from '@/components/ui/SearchableGlassSelect';
 import type { UniversityOption } from '@/lib/universities';
 import type { StateOption } from '@/types/auth';
-import { cn } from '@/lib/utils';
 
 export const COLLEGE_NAME_DISCLAIMER =
   "Please enter your college's correct and complete official name. Make sure the spelling is accurate because this information will be used to personalize your college network and resources.";
 
-interface NationwideCollegeSelectorProps {
+interface CollegeLookupItem {
+  id: string;
+  code: string;
+  name: string;
+  shortName: string;
+  city: string;
+  state: string;
+  universityId?: string | null;
+  collegeType?: string;
+}
+
+interface StateLookupResult {
+  key: string;
+  cities: string[];
   universities: UniversityOption[];
+  citiesError: string | null;
+  univError: string | null;
+}
+
+interface CollegeLookupResult {
+  key: string;
+  colleges: CollegeLookupItem[];
+  error: string | null;
+}
+
+interface NationwideCollegeSelectorProps {
+  universities?: UniversityOption[];
   states?: StateOption[];
   stateName: string;
   cityName: string;
   selectedUniversityId: string;
+  selectedCollegeId?: string;
   collegeName: string;
   onChangeState: (state: string) => void;
   onChangeCity: (city: string) => void;
   onSelectUniversity: (universityId: string, university: UniversityOption | null) => void;
+  onSelectCollege?: (collegeId: string, collegeName: string) => void;
   onChangeCollegeName: (value: string) => void;
   universityError?: string;
   collegeNameError?: string;
@@ -28,308 +65,564 @@ interface NationwideCollegeSelectorProps {
 }
 
 /**
- * Replaces the legacy student college dropdown with:
- *   1. Searchable Indian University selector (across all 28 states & 8 UTs)
- *   2. Manual "Enter Your College Name" text input + official accuracy disclaimer
+ * Dynamic cascading selector:
+ *   State / UT -> City / Town -> University -> College (strictly filtered by City + University)
+ *
+ * Resets dependent selections whenever a parent changes so stale values can never remain saved.
+ * Supports "Other / Not Listed" manual entry for both colleges and unlisted towns.
  */
 export function NationwideCollegeSelector({
-  universities,
+  universities: initialUniversities = [],
   states,
   stateName,
   cityName,
   selectedUniversityId,
+  selectedCollegeId = '',
   collegeName,
   onChangeState,
   onChangeCity,
   onSelectUniversity,
+  onSelectCollege,
   onChangeCollegeName,
   universityError,
   collegeNameError,
   stateError,
   cityError,
 }: NationwideCollegeSelectorProps) {
-  const [dropdownOpen, setDropdownOpen] = useState(false);
-  const [univQuery, setUnivQuery] = useState('');
-  const [filterByState, setFilterByState] = useState(false);
+  const [customCityMode, setCustomCityMode] = useState(false);
+  const [customCollegeMode, setCustomCollegeMode] = useState(false);
 
-  const statesList = useMemo(
-    () =>
+  const [cityRetryTick, setCityRetryTick] = useState(0);
+  const [collegeRetryTick, setCollegeRetryTick] = useState(0);
+
+  const [stateData, setStateData] = useState<StateLookupResult>({
+    key: '',
+    cities: [],
+    universities: [],
+    citiesError: null,
+    univError: null,
+  });
+
+  const [collegeData, setCollegeData] = useState<CollegeLookupResult>({
+    key: '',
+    colleges: [],
+    error: null,
+  });
+
+  const trimmedState = stateName.trim();
+  const trimmedCity = cityName.trim();
+  const trimmedUnivId = selectedUniversityId.trim();
+  const stateRequestKey = trimmedState ? `${trimmedState}|${cityRetryTick}` : '';
+  const collegeRequestKey =
+    trimmedState && trimmedCity && trimmedUnivId
+      ? `${trimmedState}|${trimmedCity}|${trimmedUnivId}|${collegeRetryTick}`
+      : '';
+
+  const stateOptions = useMemo<SearchableOption[]>(() => {
+    const src =
       states && states.length > 0
         ? states
-        : INDIA_STATES_AND_UTS.map((s) => ({ code: s.code, name: s.name, isUt: s.isUt })),
-    [states],
+        : INDIA_STATES_AND_UTS.map((s) => ({ code: s.code, name: s.name, isUt: s.isUt }));
+    return src.map((s) => ({
+      value: s.name,
+      label: s.name,
+      badge: s.isUt ? 'UT' : undefined,
+      sublabel: s.isUt ? 'Union Territory' : 'State of India',
+      searchText: `${s.name} ${s.code} ${s.isUt ? 'union territory ut' : 'state'}`,
+    }));
+  }, [states]);
+
+  // Fetch dynamic cities & universities strictly for the selected state
+  useEffect(() => {
+    if (!stateRequestKey || !trimmedState) return;
+
+    const controller = new AbortController();
+
+    Promise.all([
+      fetch(`/api/locations/cities?state=${encodeURIComponent(trimmedState)}`, {
+        signal: controller.signal,
+      }).then(async (res) => {
+        if (!res.ok) throw new Error('Unable to load cities for this state.');
+        return (await res.json()) as { cities?: string[] };
+      }),
+      fetch(`/api/universities?state=${encodeURIComponent(trimmedState)}`, {
+        signal: controller.signal,
+      }).then(async (res) => {
+        if (!res.ok) throw new Error('Unable to load universities for this state.');
+        return (await res.json()) as { universities?: UniversityOption[] };
+      }),
+    ])
+      .then(([citiesJson, univJson]) => {
+        if (controller.signal.aborted) return;
+        setStateData({
+          key: stateRequestKey,
+          cities: Array.isArray(citiesJson.cities) ? citiesJson.cities : [],
+          universities: Array.isArray(univJson.universities) ? univJson.universities : [],
+          citiesError: null,
+          univError: null,
+        });
+      })
+      .catch((err) => {
+        if (controller.signal.aborted) return;
+        if (err instanceof DOMException && err.name === 'AbortError') return;
+        setStateData({
+          key: stateRequestKey,
+          cities: [],
+          universities: initialUniversities.filter(
+            (u) => u.stateName.toLowerCase() === trimmedState.toLowerCase(),
+          ),
+          citiesError: 'Could not load cities right now. Please retry.',
+          univError: 'Could not load universities right now. Please retry.',
+        });
+      });
+
+    return () => controller.abort();
+  }, [stateRequestKey, trimmedState, initialUniversities]);
+
+  // Fetch colleges strictly affiliated with selected University AND located in selected City
+  useEffect(() => {
+    if (!collegeRequestKey || !trimmedState || !trimmedCity || !trimmedUnivId) return;
+
+    const controller = new AbortController();
+
+    fetch(
+      `/api/colleges?state=${encodeURIComponent(trimmedState)}&city=${encodeURIComponent(trimmedCity)}&universityId=${encodeURIComponent(trimmedUnivId)}&includeBranches=false`,
+      { signal: controller.signal },
+    )
+      .then(async (res) => {
+        const json = (await res.json()) as { colleges?: CollegeLookupItem[]; error?: string };
+        if (!res.ok) throw new Error(json.error || 'Unable to load colleges.');
+        return json;
+      })
+      .then((json) => {
+        if (controller.signal.aborted) return;
+        setCollegeData({
+          key: collegeRequestKey,
+          colleges: Array.isArray(json.colleges) ? json.colleges : [],
+          error: null,
+        });
+      })
+      .catch((err) => {
+        if (controller.signal.aborted) return;
+        if (err instanceof DOMException && err.name === 'AbortError') return;
+        setCollegeData({
+          key: collegeRequestKey,
+          colleges: [],
+          error: 'Could not load matching colleges right now. Please retry or enter manually.',
+        });
+      });
+
+    return () => controller.abort();
+  }, [collegeRequestKey, trimmedState, trimmedCity, trimmedUnivId]);
+
+  // Derived view state keyed cleanly to active parent selections (prevents stale leaks)
+  const stateLoaded = Boolean(stateRequestKey && stateData.key === stateRequestKey);
+  const citiesLoading = Boolean(stateRequestKey && !stateLoaded);
+  const univLoading = citiesLoading;
+  const cities = useMemo(
+    () => (stateLoaded ? stateData.cities : []),
+    [stateLoaded, stateData.cities],
+  );
+  const stateUniversities = useMemo(
+    () => (stateLoaded ? stateData.universities : []),
+    [stateLoaded, stateData.universities],
+  );
+  const citiesError = stateLoaded ? stateData.citiesError : null;
+  const univError = stateLoaded ? stateData.univError : null;
+
+  const collegeLoaded = Boolean(collegeRequestKey && collegeData.key === collegeRequestKey);
+  const collegesLoading = Boolean(collegeRequestKey && !collegeLoaded);
+  const colleges = useMemo(
+    () => (collegeLoaded ? collegeData.colleges : []),
+    [collegeLoaded, collegeData.colleges],
+  );
+  const collegesError = collegeLoaded ? collegeData.error : null;
+
+  const cityOptions = useMemo<SearchableOption[]>(
+    () =>
+      cities.map((c) => ({
+        value: c,
+        label: c,
+        sublabel: stateName ? `${stateName}` : undefined,
+      })),
+    [cities, stateName],
   );
 
-  const selectedUniversity = useMemo(
-    () => universities.find((u) => u.id === selectedUniversityId) ?? null,
-    [selectedUniversityId, universities],
+  const universityOptions = useMemo<SearchableOption[]>(
+    () =>
+      stateUniversities.map((u) => ({
+        value: u.id,
+        label: u.name,
+        badge: u.shortName || undefined,
+        sublabel: `${u.category}${u.cityName ? ` · ${u.cityName}` : ''}, ${u.stateName}`,
+        searchText: `${u.name} ${u.shortName} ${u.cityName} ${u.stateName} ${u.category}`,
+      })),
+    [stateUniversities],
   );
 
-  const filteredUniversities = useMemo(() => {
-    const q = univQuery.trim().toLowerCase();
-    return universities.filter((u) => {
-      if (filterByState && stateName && u.stateName.toLowerCase() !== stateName.toLowerCase()) {
-        return false;
-      }
-      if (!q) return true;
-      return (
-        u.name.toLowerCase().includes(q) ||
-        u.shortName.toLowerCase().includes(q) ||
-        u.stateName.toLowerCase().includes(q) ||
-        u.cityName.toLowerCase().includes(q) ||
-        u.category.toLowerCase().includes(q)
-      );
-    });
-  }, [filterByState, stateName, univQuery, universities]);
+  const collegeOptions = useMemo<SearchableOption[]>(
+    () =>
+      colleges.map((c) => ({
+        value: c.id,
+        label: c.name,
+        badge: c.shortName && c.shortName !== c.name ? c.shortName : undefined,
+        sublabel: `${c.collegeType || 'Engineering Institute'} · ${c.city}, ${c.state}`,
+        searchText: `${c.name} ${c.shortName} ${c.code} ${c.city} ${c.collegeType || ''}`,
+      })),
+    [colleges],
+  );
+
+  const handleStateChange = (nextState: string) => {
+    if (nextState === stateName) return;
+    onChangeState(nextState);
+    // Cascade reset: changing State resets City, University, and College
+    onChangeCity('');
+    onSelectUniversity('', null);
+    onSelectCollege?.('', '');
+    onChangeCollegeName('');
+    setCustomCityMode(false);
+    setCustomCollegeMode(false);
+  };
+
+  const handleCityChange = (nextCity: string) => {
+    if (nextCity === cityName) return;
+    onChangeCity(nextCity);
+    // Cascade reset: changing City resets College
+    onSelectCollege?.('', '');
+    onChangeCollegeName('');
+    setCustomCollegeMode(false);
+  };
+
+  const handleUniversityChange = (nextUnivId: string) => {
+    if (nextUnivId === selectedUniversityId) return;
+    const matched = stateUniversities.find((u) => u.id === nextUnivId) ?? null;
+    onSelectUniversity(nextUnivId, matched);
+    // Cascade reset: changing University resets College
+    onSelectCollege?.('', '');
+    onChangeCollegeName('');
+    setCustomCollegeMode(false);
+  };
+
+  const handleCollegeChange = (nextCollegeId: string, option: SearchableOption | null) => {
+    if (!nextCollegeId) {
+      onSelectCollege?.('', '');
+      onChangeCollegeName('');
+      return;
+    }
+    const matched = colleges.find((c) => c.id === nextCollegeId);
+    const officialName = matched?.name ?? option?.label ?? '';
+    onSelectCollege?.(nextCollegeId, officialName);
+    onChangeCollegeName(officialName);
+    setCustomCollegeMode(false);
+  };
+
+  const readyForColleges = Boolean(trimmedState && trimmedCity && trimmedUnivId);
 
   const inputClass = 'liquid-input mt-1.5 h-11 w-full px-3.5 text-sm';
 
   return (
     <div className="space-y-4">
+      {/* Row 1: Country + State/UT + City/Town */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
         <div>
-          <label className="block text-xs font-medium text-[var(--text-primary)]">Country</label>
+          <label className="block text-xs font-semibold text-[var(--text-primary)]">Country</label>
           <div className="liquid-input mt-1.5 flex h-11 items-center gap-2 px-3.5 text-sm text-[var(--text-secondary)]">
             <Globe className="h-4 w-4 shrink-0 text-[var(--accent)]" aria-hidden="true" />
             <span>India</span>
           </div>
         </div>
 
-        <div>
-          <label
-            htmlFor="reg-state"
-            className="block text-xs font-medium text-[var(--text-primary)]"
-          >
-            State / Union Territory
-          </label>
-          <select
-            id="reg-state"
-            value={stateName}
-            onChange={(e) => onChangeState(e.target.value)}
-            className={inputClass}
-          >
-            <option value="">Select state / UT...</option>
-            {statesList.map((st) => (
-              <option key={st.code} value={st.name}>
-                {st.name}
-                {st.isUt ? ' (UT)' : ''}
-              </option>
-            ))}
-          </select>
-          {stateError && <p className="mt-1 text-xs text-red-600 dark:text-red-400">{stateError}</p>}
-        </div>
+        <SearchableGlassSelect
+          id="reg-state"
+          label="State / Union Territory"
+          placeholder="Search & select state / UT..."
+          searchPlaceholder="Type state or UT name..."
+          options={stateOptions}
+          value={stateName}
+          onChange={handleStateChange}
+          emptyText="No matching Indian state or UT found."
+          error={stateError}
+        />
 
-        <div>
-          <label
-            htmlFor="reg-city"
-            className="block text-xs font-medium text-[var(--text-primary)]"
-          >
-            City / District
-          </label>
-          <input
+        {customCityMode ? (
+          <div>
+            <div className="flex items-center justify-between gap-2">
+              <label
+                htmlFor="reg-city-custom"
+                className="block text-xs font-semibold text-[var(--text-primary)]"
+              >
+                City / Town
+              </label>
+              <button
+                type="button"
+                onClick={() => {
+                  setCustomCityMode(false);
+                  handleCityChange('');
+                }}
+                className="text-[11px] font-medium text-[var(--accent)] hover:underline"
+              >
+                Back to list
+              </button>
+            </div>
+            <input
+              id="reg-city-custom"
+              type="text"
+              value={cityName}
+              onChange={(e) => handleCityChange(e.target.value)}
+              placeholder="Enter your city or town"
+              className={inputClass}
+            />
+            {cityError && (
+              <p className="mt-1 text-xs text-red-600 dark:text-red-400">{cityError}</p>
+            )}
+          </div>
+        ) : (
+          <SearchableGlassSelect
             id="reg-city"
-            type="text"
+            label="City / Town"
+            placeholder="Search & select city..."
+            searchPlaceholder={stateName ? `Search cities in ${stateName}...` : 'Select a state first'}
+            options={cityOptions}
             value={cityName}
-            onChange={(e) => onChangeCity(e.target.value)}
-            placeholder="e.g. Indore"
-            className={inputClass}
+            onChange={(val) => handleCityChange(val)}
+            disabled={!stateName}
+            disabledHint="Select state first"
+            loading={citiesLoading}
+            loadingText="Loading cities..."
+            emptyText={
+              stateName
+                ? `No city matched in ${stateName}. Use "Other / Enter city manually" below.`
+                : 'Select a state first.'
+            }
+            icon={<MapPin className="h-4 w-4" aria-hidden="true" />}
+            error={cityError}
+            rightMeta={
+              stateName && !citiesLoading ? (
+                <span className="font-mono text-[10px] text-[var(--text-muted)]">
+                  {cities.length} cities
+                </span>
+              ) : undefined
+            }
+            footerAction={
+              stateName
+                ? {
+                    label: 'Other / Enter city manually',
+                    description: 'Type your town or district if it is not listed above.',
+                    onClick: () => {
+                      setCustomCityMode(true);
+                      handleCityChange('');
+                    },
+                  }
+                : undefined
+            }
           />
-          {cityError && <p className="mt-1 text-xs text-red-600 dark:text-red-400">{cityError}</p>}
-        </div>
+        )}
       </div>
 
-      {/* Field 1: Searchable University Selector */}
-      <div className="relative">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <label
-            htmlFor="university-trigger"
-            className="block text-xs font-semibold text-[var(--text-primary)]"
-          >
-            Select University
-          </label>
-          <span className="font-mono text-[10px] text-[var(--text-muted)]">
-            {universities.length} recognized Indian universities
-          </span>
-        </div>
-
-        <button
-          id="university-trigger"
-          type="button"
-          aria-expanded={dropdownOpen}
-          aria-haspopup="listbox"
-          onClick={() => setDropdownOpen((prev) => !prev)}
-          className="liquid-input mt-1.5 flex h-11 w-full items-center justify-between gap-2 px-3.5 text-left text-sm"
+      {citiesError && (
+        <div
+          role="alert"
+          className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-500/35 bg-amber-500/10 px-3 py-2 text-[11px] text-amber-800 dark:text-amber-300"
         >
-          <span className="flex min-w-0 items-center gap-2">
-            <GraduationCap className="h-4 w-4 shrink-0 text-[var(--accent)]" aria-hidden="true" />
-            {selectedUniversity ? (
-              <span className="truncate text-[var(--text-primary)]">
-                {selectedUniversity.name}
-                {selectedUniversity.shortName ? ` (${selectedUniversity.shortName})` : ''}
-              </span>
-            ) : (
-              <span className="truncate text-[var(--text-muted)]">
-                Search &amp; select university (RGPV, DAVV, VTU, AKTU, Anna, SPPU...)
-              </span>
-            )}
+          <span className="flex items-center gap-1.5">
+            <AlertCircle className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+            <span>{citiesError}</span>
           </span>
-          <span className="flex shrink-0 items-center gap-1">
-            {selectedUniversity && (
-              <span
-                role="button"
-                tabIndex={0}
-                aria-label="Clear university selection"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  onSelectUniversity('', null);
-                }}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter' || e.key === ' ') {
-                    e.stopPropagation();
-                    onSelectUniversity('', null);
+          <button
+            type="button"
+            onClick={() => setCityRetryTick((n) => n + 1)}
+            className="inline-flex items-center gap-1 font-semibold underline"
+          >
+            <RotateCcw className="h-3 w-3" aria-hidden="true" />
+            <span>Retry</span>
+          </button>
+        </div>
+      )}
+
+      {/* Row 2: Dynamic State-Scoped University Selector */}
+      <SearchableGlassSelect
+        id="university-trigger"
+        label="Select University"
+        placeholder="Search & select university (RGPV, DAVV, VTU, AKTU...)"
+        searchPlaceholder={
+          stateName
+            ? `Search universities in ${stateName}...`
+            : 'Select a state first'
+        }
+        options={universityOptions}
+        value={selectedUniversityId}
+        onChange={(val) => handleUniversityChange(val)}
+        disabled={!stateName}
+        disabledHint="Select state first to load universities"
+        loading={univLoading}
+        loadingText="Loading universities..."
+        emptyText={
+          stateName
+            ? `No matching university found in ${stateName}.`
+            : 'Select a state first.'
+        }
+        icon={<GraduationCap className="h-4 w-4" aria-hidden="true" />}
+        error={universityError || univError || undefined}
+        rightMeta={
+          stateName && !univLoading ? (
+            <span className="font-mono text-[10px] text-[var(--text-muted)]">
+              {stateUniversities.length} in {stateName}
+            </span>
+          ) : undefined
+        }
+      />
+
+      {/* Row 3: Dynamic City + University Affiliated College Selector (with Other / Not Listed fallback) */}
+      {!customCollegeMode ? (
+        <div className="space-y-2">
+          <SearchableGlassSelect
+            id="college-trigger"
+            label="Select College"
+            placeholder="Search & select your affiliated college..."
+            searchPlaceholder={
+              readyForColleges
+                ? `Search colleges in ${cityName}...`
+                : 'Select state, city, and university first'
+            }
+            options={collegeOptions}
+            value={selectedCollegeId}
+            onChange={handleCollegeChange}
+            disabled={!readyForColleges}
+            disabledHint="Select state, city & university first"
+            loading={collegesLoading}
+            loadingText="Finding matching colleges..."
+            emptyText={
+              readyForColleges
+                ? 'College not found for this city and university. Select "Other / Not Listed" below to enter your official college name.'
+                : 'Select state, city, and university first.'
+            }
+            icon={<Building2 className="h-4 w-4" aria-hidden="true" />}
+            error={collegeNameError}
+            rightMeta={
+              readyForColleges && !collegesLoading ? (
+                <span className="font-mono text-[10px] text-[var(--text-muted)]">
+                  {colleges.length} found in {cityName}
+                </span>
+              ) : undefined
+            }
+            footerAction={
+              readyForColleges
+                ? {
+                    label: 'Other / Not Listed',
+                    description: 'Enter your official college name manually.',
+                    onClick: () => {
+                      setCustomCollegeMode(true);
+                      onSelectCollege?.('', '');
+                      onChangeCollegeName('');
+                    },
                   }
-                }}
-                className="rounded-full p-1 text-[var(--text-muted)] hover:text-[var(--text-primary)]"
+                : undefined
+            }
+          />
+
+          {collegesError && (
+            <div
+              role="alert"
+              className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-500/35 bg-amber-500/10 px-3 py-2 text-[11px] text-amber-800 dark:text-amber-300"
+            >
+              <span>{collegesError}</span>
+              <button
+                type="button"
+                onClick={() => setCollegeRetryTick((n) => n + 1)}
+                className="inline-flex items-center gap-1 font-semibold underline"
               >
-                <X className="h-3.5 w-3.5" aria-hidden="true" />
+                <RotateCcw className="h-3 w-3" aria-hidden="true" />
+                <span>Retry</span>
+              </button>
+            </div>
+          )}
+
+          {readyForColleges && !collegesLoading && !collegesError && colleges.length === 0 && (
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--glass-stroke)] bg-[var(--glass-surface-subtle)] px-3.5 py-2.5 text-xs text-[var(--text-secondary)]">
+              <span>
+                College not found for <strong className="text-[var(--text-primary)]">{cityName}</strong> under the selected university.
               </span>
-            )}
-            <ChevronDown
-              className={cn(
-                'h-4 w-4 text-[var(--text-muted)] transition-transform',
-                dropdownOpen && 'rotate-180',
-              )}
+              <button
+                type="button"
+                onClick={() => {
+                  setCustomCollegeMode(true);
+                  onSelectCollege?.('', '');
+                  onChangeCollegeName('');
+                }}
+                className="font-semibold text-[var(--accent)] hover:underline"
+              >
+                Other / Not Listed
+              </button>
+            </div>
+          )}
+
+          {readyForColleges && !collegesLoading && colleges.length > 0 && !selectedCollegeId && (
+            <p className="text-[11px] text-[var(--text-secondary)]">
+              Showing colleges affiliated with your selected university in{' '}
+              <span className="font-medium text-[var(--text-primary)]">{cityName}</span>. Not
+              listed?{' '}
+              <button
+                type="button"
+                onClick={() => {
+                  setCustomCollegeMode(true);
+                  onSelectCollege?.('', '');
+                  onChangeCollegeName('');
+                }}
+                className="font-semibold text-[var(--accent)] hover:underline"
+              >
+                Select Other / Not Listed
+              </button>
+              .
+            </p>
+          )}
+        </div>
+      ) : (
+        <div>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <label
+              htmlFor="manual-college-name"
+              className="block text-xs font-semibold text-[var(--text-primary)]"
+            >
+              Enter Your College Name (Other / Not Listed)
+            </label>
+            <button
+              type="button"
+              onClick={() => {
+                setCustomCollegeMode(false);
+                onSelectCollege?.('', '');
+                onChangeCollegeName('');
+              }}
+              className="text-[11px] font-medium text-[var(--accent)] hover:underline"
+            >
+              Back to college list
+            </button>
+          </div>
+          <div className="relative">
+            <Building2
+              className="pointer-events-none absolute top-[56%] left-3.5 h-4 w-4 -translate-y-1/2 text-[var(--text-muted)]"
               aria-hidden="true"
             />
-          </span>
-        </button>
-
-        {dropdownOpen && (
-          <div className="mt-2 rounded-2xl border border-[var(--glass-stroke)] bg-[var(--glass-surface-strong)] p-3 shadow-xl backdrop-blur-xl">
-            <div className="flex flex-wrap items-center gap-2">
-              <div className="relative min-w-[200px] flex-1">
-                <Search
-                  className="pointer-events-none absolute top-1/2 left-3 h-3.5 w-3.5 -translate-y-1/2 text-[var(--text-muted)]"
-                  aria-hidden="true"
-                />
-                <input
-                  type="search"
-                  autoFocus
-                  value={univQuery}
-                  onChange={(e) => setUnivQuery(e.target.value)}
-                  placeholder="Type university name, acronym, state, or type..."
-                  className="liquid-input h-9 w-full pr-3 pl-9 text-xs"
-                />
-              </div>
-              {stateName && (
-                <label className="inline-flex cursor-pointer items-center gap-1.5 text-[11px] text-[var(--text-secondary)]">
-                  <input
-                    type="checkbox"
-                    checked={filterByState}
-                    onChange={(e) => setFilterByState(e.target.checked)}
-                    className="h-3.5 w-3.5 accent-[var(--accent)]"
-                  />
-                  <span>{stateName} only</span>
-                </label>
-              )}
-            </div>
-
-            <div
-              role="listbox"
-              aria-label="Indian universities"
-              className="mt-2.5 max-h-56 space-y-1 overflow-y-auto pr-1"
-            >
-              {filteredUniversities.length > 0 ? (
-                filteredUniversities.map((u) => {
-                  const active = u.id === selectedUniversityId;
-                  return (
-                    <button
-                      key={u.id}
-                      type="button"
-                      role="option"
-                      aria-selected={active}
-                      onClick={() => {
-                        onSelectUniversity(u.id, u);
-                        if (!stateName && u.stateName) onChangeState(u.stateName);
-                        if (!cityName && u.cityName) onChangeCity(u.cityName);
-                        setDropdownOpen(false);
-                        setUnivQuery('');
-                      }}
-                      className={cn(
-                        'flex w-full items-center justify-between gap-2 rounded-xl border px-3 py-2 text-left transition',
-                        active
-                          ? 'border-[var(--accent-border)] bg-[var(--accent-soft)]'
-                          : 'border-transparent hover:border-[var(--glass-stroke)] hover:bg-[var(--glass-surface-subtle)]',
-                      )}
-                    >
-                      <div className="min-w-0">
-                        <p className="truncate text-xs font-semibold text-[var(--text-primary)]">
-                          {u.name}
-                          {u.shortName ? (
-                            <span className="ml-1.5 font-mono text-[10px] font-medium text-[var(--accent)]">
-                              ({u.shortName})
-                            </span>
-                          ) : null}
-                        </p>
-                        <p className="mt-0.5 truncate text-[11px] text-[var(--text-secondary)]">
-                          {u.category} · {u.cityName ? `${u.cityName}, ` : ''}
-                          {u.stateName}
-                        </p>
-                      </div>
-                      {active && (
-                        <CheckCircle2
-                          className="h-4 w-4 shrink-0 text-[var(--accent)]"
-                          aria-hidden="true"
-                        />
-                      )}
-                    </button>
-                  );
-                })
-              ) : (
-                <p className="py-4 text-center text-xs text-[var(--text-muted)]">
-                  No university matched &ldquo;{univQuery}&rdquo;. You can leave this blank and
-                  enter your full college name below.
-                </p>
-              )}
-            </div>
+            <input
+              id="manual-college-name"
+              type="text"
+              autoComplete="organization"
+              value={collegeName}
+              onChange={(e) => {
+                onSelectCollege?.('', e.target.value);
+                onChangeCollegeName(e.target.value);
+              }}
+              placeholder="e.g. Shri G. S. Institute of Technology and Science"
+              className={`${inputClass} pl-10`}
+            />
           </div>
-        )}
-
-        {universityError && (
-          <p className="mt-1 text-xs text-red-600 dark:text-red-400">{universityError}</p>
-        )}
-      </div>
-
-      {/* Field 2: Manual College Name Entry + Exact Required Disclaimer */}
-      <div>
-        <label
-          htmlFor="manual-college-name"
-          className="block text-xs font-semibold text-[var(--text-primary)]"
-        >
-          Enter Your College Name
-        </label>
-        <div className="relative">
-          <Building2
-            className="pointer-events-none absolute top-[56%] left-3.5 h-4 w-4 -translate-y-1/2 text-[var(--text-muted)]"
-            aria-hidden="true"
-          />
-          <input
-            id="manual-college-name"
-            type="text"
-            autoComplete="organization"
-            value={collegeName}
-            onChange={(e) => onChangeCollegeName(e.target.value)}
-            placeholder="e.g. Shri G. S. Institute of Technology and Science"
-            className={cn(inputClass, 'pl-10')}
-          />
+          <p className="mt-1.5 text-[11px] leading-relaxed text-[var(--text-secondary)]">
+            {COLLEGE_NAME_DISCLAIMER}
+          </p>
+          {collegeNameError && (
+            <p className="mt-1 text-xs text-red-600 dark:text-red-400">{collegeNameError}</p>
+          )}
         </div>
-        <p className="mt-1.5 text-[11px] leading-relaxed text-[var(--text-secondary)]">
-          {COLLEGE_NAME_DISCLAIMER}
-        </p>
-        {collegeNameError && (
-          <p className="mt-1 text-xs text-red-600 dark:text-red-400">{collegeNameError}</p>
-        )}
-      </div>
+      )}
     </div>
   );
 }

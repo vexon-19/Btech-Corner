@@ -42,16 +42,34 @@ const FALLBACK_UNIVERSITIES: UniversityOption[] = [
   { id: 'makaut-wb', name: 'Maulana Abul Kalam Azad University of Technology', shortName: 'MAKAUT', stateName: 'West Bengal', cityName: 'Kolkata', category: 'Technical University', officialWebsite: 'https://makautwb.ac.in' },
 ];
 
+function filterUniversitiesFallback(state: string, q: string): UniversityOption[] {
+  return FALLBACK_UNIVERSITIES.filter((u) => {
+    if (state && state !== 'all' && u.stateName.toLowerCase() !== state.toLowerCase()) {
+      return false;
+    }
+    if (!q) return true;
+    return (
+      u.name.toLowerCase().includes(q) ||
+      u.shortName.toLowerCase().includes(q) ||
+      u.stateName.toLowerCase().includes(q) ||
+      u.cityName.toLowerCase().includes(q) ||
+      u.category.toLowerCase().includes(q)
+    );
+  });
+}
+
 export async function getUniversitiesList(filters?: {
   state?: string;
   q?: string;
 }): Promise<{ universities: UniversityOption[]; source: 'supabase' | 'fallback' }> {
+  const state = (filters?.state ?? '').trim();
+  const q = (filters?.q ?? '').trim().toLowerCase();
+
   if (!isSupabaseConfigured()) {
-    return { universities: FALLBACK_UNIVERSITIES, source: 'fallback' };
+    return { universities: filterUniversitiesFallback(state, q), source: 'fallback' };
   }
 
   const parts = ['is_active=eq.true', 'order=name.asc', 'limit=500'];
-  const state = (filters?.state ?? '').trim();
   if (state && state !== 'all') {
     parts.push(`state_name=ilike.${encodeURIComponent(state)}`);
   }
@@ -71,10 +89,11 @@ export async function getUniversitiesList(filters?: {
     { expectedErrorCodes: ['42P01', 'PGRST205'], timeoutMs: 6000, maxRetries: 2 },
   );
 
-  if (res.error || !res.data || res.data.length === 0) {
-    return { universities: FALLBACK_UNIVERSITIES, source: 'fallback' };
+  if (res.error || !res.data) {
+    return { universities: filterUniversitiesFallback(state, q), source: 'fallback' };
   }
 
+  // Never leak universities from unrelated states when Supabase succeeded with 0 matches.
   let universities: UniversityOption[] = res.data.map((u) => ({
     id: u.id,
     name: u.name,
@@ -85,7 +104,6 @@ export async function getUniversitiesList(filters?: {
     officialWebsite: u.official_website ?? null,
   }));
 
-  const q = (filters?.q ?? '').trim().toLowerCase();
   if (q) {
     universities = universities.filter(
       (u) =>
@@ -101,14 +119,17 @@ export async function getUniversitiesList(filters?: {
 }
 
 /**
- * Matches a manually typed college name against existing approved colleges
- * WITHOUT creating duplicate college rows. Unmatched entries are mapped safely
+ * Matches a selected or manually typed college against existing approved colleges
+ * WITHOUT creating duplicate college rows. Unmatched manual entries are mapped safely
  * to the single inactive UNVERIFIED-MANUAL sentinel college so NOT NULL FKs
  * remain intact and private real-college RLS content is never leaked.
  */
 export async function resolveManualCollegeMatch(params: {
   collegeName: string;
   stateName: string;
+  cityName?: string | null;
+  collegeId?: string | null;
+  universityId?: string | null;
   branchId?: string | null;
   branchCode?: string | null;
 }): Promise<
@@ -129,22 +150,60 @@ export async function resolveManualCollegeMatch(params: {
   const raw = params.collegeName.trim();
   const normalized = normalizeCollegeName(raw);
   if (normalized.length < 3) {
-    return { ok: false, error: 'Please enter a valid complete official college name.' };
+    return { ok: false, error: 'Please select or enter a valid official college name.' };
   }
 
-  // Exact normalized-name lookup against approved active colleges
-  const matchedRes = await supabaseRestRequest<{ id: string; state: string }[]>(
-    `/colleges?normalized_name=eq.${encodeURIComponent(normalized)}&approval_status=eq.approved&is_active=eq.true&select=id,state&limit=5`,
-    { useServiceRole: true },
-  );
+  let targetCollegeId: string | null = null;
+  let status: 'matched' | 'unverified' = 'unverified';
 
-  const sameStateMatch = (matchedRes.data ?? []).find(
-    (c) => c.state.toLowerCase() === params.stateName.trim().toLowerCase(),
-  );
-  const exactMatch = sameStateMatch ?? matchedRes.data?.[0] ?? null;
+  // 1) If user selected a college directly from the cascading dropdown, verify its UUID & coherence.
+  if (params.collegeId) {
+    const byIdRes = await supabaseRestRequest<
+      { id: string; name: string; state: string; city: string; university_id?: string | null }[]
+    >(
+      `/colleges?id=eq.${encodeURIComponent(params.collegeId)}&approval_status=eq.approved&is_active=eq.true&select=id,name,state,city,university_id&limit=1`,
+      { useServiceRole: true, expectedErrorCodes: ['42703', 'PGRST204'] },
+    );
+    const chosen = byIdRes.data?.[0];
+    if (chosen) {
+      const stateOk = chosen.state.toLowerCase() === params.stateName.trim().toLowerCase();
+      const cityOk =
+        !params.cityName || chosen.city.toLowerCase() === params.cityName.trim().toLowerCase();
+      const univOk =
+        !params.universityId ||
+        !chosen.university_id ||
+        chosen.university_id === params.universityId;
+      if (stateOk && cityOk && univOk) {
+        targetCollegeId = chosen.id;
+        status = 'matched';
+      }
+    }
+  }
 
-  let targetCollegeId: string | null = exactMatch?.id ?? null;
-  let status: 'matched' | 'unverified' = exactMatch ? 'matched' : 'unverified';
+  // 2) Exact normalized-name lookup against approved active colleges (same state/city preferred)
+  if (!targetCollegeId) {
+    const matchedRes = await supabaseRestRequest<{ id: string; state: string; city: string }[]>(
+      `/colleges?normalized_name=eq.${encodeURIComponent(normalized)}&approval_status=eq.approved&is_active=eq.true&select=id,state,city&limit=5`,
+      { useServiceRole: true },
+    );
+
+    const lowerState = params.stateName.trim().toLowerCase();
+    const lowerCity = (params.cityName ?? '').trim().toLowerCase();
+    const exactCityState = lowerCity
+      ? (matchedRes.data ?? []).find(
+          (c) => c.state.toLowerCase() === lowerState && c.city.toLowerCase() === lowerCity,
+        )
+      : undefined;
+    const sameStateMatch = (matchedRes.data ?? []).find(
+      (c) => c.state.toLowerCase() === lowerState,
+    );
+    const exactMatch = exactCityState ?? sameStateMatch ?? matchedRes.data?.[0] ?? null;
+
+    if (exactMatch) {
+      targetCollegeId = exactMatch.id;
+      status = 'matched';
+    }
+  }
 
   if (!targetCollegeId) {
     const sentinelRes = await supabaseRestRequest<{ id: string }[]>(
@@ -164,8 +223,8 @@ export async function resolveManualCollegeMatch(params: {
   }
 
   // Resolve branch safely inside the matched or sentinel college
-  const branchesRes = await supabaseRestRequest<{ id: string; code: string }[]>(
-    `/branches?college_id=eq.${encodeURIComponent(targetCollegeId)}&is_active=eq.true&order=display_order.asc&select=id,code&limit=50`,
+  const branchesRes = await supabaseRestRequest<{ id: string; code: string; name: string }[]>(
+    `/branches?college_id=eq.${encodeURIComponent(targetCollegeId)}&is_active=eq.true&order=display_order.asc&select=id,code,name&limit=50`,
     { useServiceRole: true },
   );
 
@@ -176,7 +235,14 @@ export async function resolveManualCollegeMatch(params: {
 
   const byId = params.branchId ? branches.find((b) => b.id === params.branchId) : undefined;
   const targetCode = (params.branchCode ?? '').trim().toUpperCase();
-  const byCode = targetCode ? branches.find((b) => b.code.toUpperCase() === targetCode) : undefined;
+  const byCode = targetCode
+    ? branches.find(
+        (b) =>
+          b.code.toUpperCase() === targetCode ||
+          (targetCode === 'ECE' && b.code.toUpperCase() === 'EC') ||
+          (targetCode === 'EC' && b.code.toUpperCase() === 'ECE'),
+      )
+    : undefined;
   const resolvedBranchId = byId?.id ?? byCode?.id ?? branches[0].id;
 
   return {

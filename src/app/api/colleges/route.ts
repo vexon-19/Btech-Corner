@@ -8,12 +8,110 @@ import { collegeRequestSchema } from '@/lib/validations/auth';
 
 export const dynamic = 'force-dynamic';
 
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 export async function GET(request: Request) {
   const { searchParams } = new URL(request.url);
-  const stateFilter = (searchParams.get('state') ?? '').trim().toLowerCase();
-  const cityFilter = (searchParams.get('city') ?? '').trim().toLowerCase();
+  const rawState = (searchParams.get('state') ?? '').trim();
+  const rawCity = (searchParams.get('city') ?? '').trim();
+  const rawUniversityId = (searchParams.get('universityId') ?? '').trim();
+  const stateFilter = rawState.toLowerCase();
+  const cityFilter = rawCity.toLowerCase();
   const q = (searchParams.get('q') ?? '').trim().toLowerCase();
   const typeFilter = (searchParams.get('type') ?? '').trim().toLowerCase();
+  const includeBranches = searchParams.get('includeBranches') !== 'false';
+
+  if (rawUniversityId && !UUID_RE.test(rawUniversityId)) {
+    return NextResponse.json(
+      { colleges: [], error: 'Invalid university identifier.' },
+      { status: 400 },
+    );
+  }
+
+  // Fast indexed cascading query for State + City + University dropdowns
+  if (rawUniversityId || (rawState && rawCity && !includeBranches)) {
+    if (!isSupabaseConfigured()) {
+      return NextResponse.json(
+        { colleges: [], source: 'fallback' },
+        { headers: { 'Cache-Control': 'no-store, max-age=0' } },
+      );
+    }
+
+    const parts = [
+      'is_active=eq.true',
+      'approval_status=eq.approved',
+      'order=name.asc',
+      'limit=300',
+    ];
+    if (rawState && stateFilter !== 'all') {
+      parts.push(`state=ilike.${encodeURIComponent(rawState)}`);
+    }
+    if (rawCity && cityFilter !== 'all') {
+      parts.push(`city=ilike.${encodeURIComponent(rawCity)}`);
+    }
+    if (rawUniversityId) {
+      parts.push(`university_id=eq.${encodeURIComponent(rawUniversityId)}`);
+    }
+
+    const res = await supabaseRestRequest<
+      {
+        id: string;
+        code: string;
+        name: string;
+        short_name: string;
+        city: string;
+        state: string;
+        country?: string;
+        university_id?: string | null;
+        website_url?: string | null;
+        logo_url?: string | null;
+        college_type?: string;
+        description?: string;
+      }[]
+    >(
+      `/colleges?${parts.join('&')}&select=id,code,name,short_name,city,state,country,university_id,website_url,logo_url,college_type,description`,
+      { expectedErrorCodes: ['42703', 'PGRST204'], timeoutMs: 6000, maxRetries: 2 },
+    );
+
+    if (res.error) {
+      return NextResponse.json(
+        { colleges: [], error: 'Unable to load matching colleges right now.', source: 'supabase' },
+        { status: 500, headers: { 'Cache-Control': 'no-store, max-age=0' } },
+      );
+    }
+
+    let colleges = (res.data ?? []).map((c) => ({
+      id: c.id,
+      code: c.code,
+      name: c.name,
+      shortName: c.short_name,
+      city: c.city,
+      state: c.state,
+      country: c.country ?? 'India',
+      universityId: c.university_id ?? null,
+      websiteUrl: c.website_url ?? null,
+      logoUrl: c.logo_url ?? null,
+      collegeType: c.college_type ?? 'Engineering Institute',
+      description: c.description ?? '',
+    }));
+
+    if (typeFilter && typeFilter !== 'all') {
+      colleges = colleges.filter((c) => c.collegeType.toLowerCase().includes(typeFilter));
+    }
+    if (q) {
+      colleges = colleges.filter(
+        (c) =>
+          c.name.toLowerCase().includes(q) ||
+          c.shortName.toLowerCase().includes(q) ||
+          c.code.toLowerCase().includes(q),
+      );
+    }
+
+    return NextResponse.json(
+      { colleges, source: 'supabase' },
+      { headers: { 'Cache-Control': 'public, s-maxage=120, stale-while-revalidate=300' } },
+    );
+  }
 
   const catalog = await getAcademicCatalog();
 

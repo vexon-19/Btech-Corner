@@ -57,6 +57,7 @@ interface DbCollegeRow {
   city: string;
   state: string;
   country?: string;
+  university_id?: string | null;
   website_url?: string | null;
   logo_url?: string | null;
   college_type?: string;
@@ -105,14 +106,14 @@ interface CatalogQueryBundle {
 
 async function fetchCollegesWithCompat(useServiceRole: boolean) {
   const extended = await supabaseRestRequest<DbCollegeRow[]>(
-    '/colleges?is_active=eq.true&order=name.asc&select=id,code,name,short_name,city,state,country,website_url,logo_url,college_type,description,approval_status,is_active',
+    '/colleges?is_active=eq.true&order=name.asc&limit=500&select=id,code,name,short_name,city,state,country,university_id,website_url,logo_url,college_type,description,approval_status,is_active',
     { useServiceRole, expectedErrorCodes: ['42703', 'PGRST204'] },
   );
   if (!extended.error || (extended.code !== '42703' && extended.code !== 'PGRST204')) {
     return extended;
   }
   return supabaseRestRequest<DbCollegeRow[]>(
-    '/colleges?is_active=eq.true&order=name.asc&select=id,code,name,short_name,city,state,is_active',
+    '/colleges?is_active=eq.true&order=name.asc&limit=500&select=id,code,name,short_name,city,state,is_active',
     { useServiceRole },
   );
 }
@@ -121,7 +122,7 @@ async function fetchCatalogTables(useServiceRole: boolean): Promise<CatalogQuery
   const [collegesRes, branchesRes, semestersRes, statesRes, citiesRes] = await Promise.all([
     fetchCollegesWithCompat(useServiceRole),
     supabaseRestRequest<DbBranchRow[]>(
-      '/branches?is_active=eq.true&order=display_order.asc,name.asc&select=id,college_id,code,name,short_name,total_semesters,is_active',
+      '/branches?is_active=eq.true&order=display_order.asc,name.asc&limit=2000&select=id,college_id,code,name,short_name,total_semesters,is_active',
       { useServiceRole },
     ),
     supabaseRestRequest<DbSemesterRow[]>(
@@ -133,7 +134,7 @@ async function fetchCatalogTables(useServiceRole: boolean): Promise<CatalogQuery
       { useServiceRole, expectedErrorCodes: ['42P01', 'PGRST205'] },
     ),
     supabaseRestRequest<DbCityRow[]>(
-      '/indian_cities?order=name.asc&select=state_id,name',
+      '/indian_cities?order=name.asc&limit=2000&select=state_id,name',
       { useServiceRole, expectedErrorCodes: ['42P01', 'PGRST205'] },
     ),
   ]);
@@ -253,6 +254,7 @@ export async function getAcademicCatalog(): Promise<AcademicCatalog> {
     city: c.city,
     state: c.state,
     country: c.country ?? 'India',
+    universityId: c.university_id ?? null,
     websiteUrl: c.website_url ?? null,
     logoUrl: c.logo_url ?? null,
     collegeType: c.college_type ?? 'Engineering Institute',

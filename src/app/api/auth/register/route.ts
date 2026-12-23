@@ -88,6 +88,9 @@ export async function POST(request: Request) {
   const collegeMatch = await resolveManualCollegeMatch({
     collegeName: data.collegeName,
     stateName: data.stateName,
+    cityName: data.cityName,
+    collegeId: data.collegeId || null,
+    universityId: data.universityId || null,
     branchId: data.branchId || null,
     branchCode: data.branchCode || 'CSE',
   });

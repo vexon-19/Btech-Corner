@@ -66,10 +66,10 @@ export async function POST(request: Request) {
       );
     }
     if (adminProfileCheck.data?.length) {
-      return NextResponse.json({ success: true, redirectTo: '/dashboard' });
+      return NextResponse.json({ success: true, redirectTo: '/' });
     }
   } else if (existingProfile.data?.length) {
-    return NextResponse.json({ success: true, redirectTo: '/dashboard' });
+    return NextResponse.json({ success: true, redirectTo: '/' });
   }
 
   let rawBody: unknown;
@@ -100,6 +100,9 @@ export async function POST(request: Request) {
   const collegeMatch = await resolveManualCollegeMatch({
     collegeName: data.collegeName,
     stateName: data.stateName,
+    cityName: data.cityName,
+    collegeId: data.collegeId || null,
+    universityId: data.universityId || null,
     branchId: data.branchId || null,
     branchCode: data.branchCode || 'CSE',
   });
@@ -302,7 +305,7 @@ export async function POST(request: Request) {
   return NextResponse.json(
     {
       success: true,
-      redirectTo: '/dashboard',
+      redirectTo: '/',
     },
     { status: 201 },
   );
