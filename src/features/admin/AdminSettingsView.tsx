@@ -1,12 +1,14 @@
 'use client';
 
 import React, { useMemo, useState } from 'react';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
   BookOpen,
   Crown,
   Eye,
   EyeOff,
+  GitBranch,
   GraduationCap,
   KeyRound,
   Loader2,
@@ -42,8 +44,19 @@ interface CollegeRow {
   name: string;
 }
 
+interface MasterBranchRow {
+  id: string;
+  code: string;
+  name: string;
+  short_name: string;
+  default_semesters: number;
+  is_active: boolean;
+  display_order: number;
+}
+
 interface BranchRow {
   id: string;
+  master_branch_id?: string | null;
   college_id: string;
   code: string;
   name: string;
@@ -82,6 +95,7 @@ export function AdminSettingsView({
   emailAlertState,
   initialStaff,
   colleges,
+  initialMasterBranches,
   initialBranches,
   semesters,
   initialSubjects,
@@ -102,6 +116,7 @@ export function AdminSettingsView({
   };
   initialStaff: StaffMemberItem[];
   colleges: CollegeRow[];
+  initialMasterBranches: MasterBranchRow[];
   initialBranches: BranchRow[];
   semesters: SemesterRow[];
   initialSubjects: SubjectRow[];
@@ -137,6 +152,7 @@ export function AdminSettingsView({
   const [savingSettings, setSavingSettings] = useState(false);
 
   // Catalog state
+  const [masterBranches, setMasterBranches] = useState<MasterBranchRow[]>(initialMasterBranches);
   const [branches, setBranches] = useState<BranchRow[]>(initialBranches);
   const [subjects, setSubjects] = useState<SubjectRow[]>(initialSubjects);
   const defaultCollegeId = colleges[0]?.id ?? initialBranches[0]?.college_id ?? '';
@@ -160,32 +176,47 @@ export function AdminSettingsView({
     () => new Map(colleges.map((c) => [c.id, c.short_name || c.name])),
     [colleges]
   );
-  const canonicalBranchCount = useMemo(
-    () =>
-      deduplicateBranches(
-        branches.map((b) => ({
-          id: b.id,
-          name: b.name,
-          shortName: b.short_name,
-          code: b.code,
-          collegeId: b.college_id,
-        }))
-      ).length,
-    [branches]
-  );
-  const filteredBranches = useMemo(() => {
+  const displayMasterBranches = useMemo<MasterBranchRow[]>(() => {
+    if (masterBranches.length > 0) return masterBranches;
+    return deduplicateBranches(
+      branches.map((b) => ({
+        id: b.id,
+        name: b.name,
+        shortName: b.short_name,
+        code: b.code,
+        collegeId: b.college_id,
+      })),
+    ).map((d, idx) => ({
+      id: d.id,
+      code: d.code,
+      name: d.name,
+      short_name: d.shortName,
+      default_semesters: 8,
+      is_active: true,
+      display_order: idx + 1,
+    }));
+  }, [masterBranches, branches]);
+
+  const collegeCountByMasterId = useMemo(() => {
+    const map = new Map<string, number>();
+    for (const b of branches) {
+      if (!b.is_active || !b.master_branch_id) continue;
+      map.set(b.master_branch_id, (map.get(b.master_branch_id) ?? 0) + 1);
+    }
+    return map;
+  }, [branches]);
+
+  const canonicalBranchCount = displayMasterBranches.length;
+  const filteredMasterBranches = useMemo(() => {
     const q = branchSearch.trim().toLowerCase();
-    if (!q) return branches;
-    return branches.filter((b) => {
-      const colName = (collegeNameById.get(b.college_id) ?? '').toLowerCase();
-      return (
+    if (!q) return displayMasterBranches;
+    return displayMasterBranches.filter(
+      (b) =>
         b.name.toLowerCase().includes(q) ||
         b.short_name.toLowerCase().includes(q) ||
-        b.code.toLowerCase().includes(q) ||
-        colName.includes(q)
-      );
-    });
-  }, [branches, branchSearch, collegeNameById]);
+        b.code.toLowerCase().includes(q),
+    );
+  }, [displayMasterBranches, branchSearch]);
 
   // Staff & role assignment state (Super Admin only)
   const [staff, setStaff] = useState<StaffMemberItem[]>(initialStaff);
@@ -210,11 +241,13 @@ export function AdminSettingsView({
       const json = (await res.json()) as {
         settings: PlatformSettingsRecord;
         staff: StaffMemberItem[];
+        masterBranches?: MasterBranchRow[];
         branches: BranchRow[];
         subjects: SubjectRow[];
       };
       setPlatformConfig(json.settings);
       setStaff(json.staff);
+      if (Array.isArray(json.masterBranches)) setMasterBranches(json.masterBranches);
       setBranches(json.branches);
       setSubjects(json.subjects);
     }
@@ -314,32 +347,30 @@ export function AdminSettingsView({
       setToast({ type: 'err', text: 'Super Admin role is required to add branches.' });
       return;
     }
-    if (!defaultCollegeId) return;
     setSavingCatalog(true);
     try {
-      const res = await fetch('/api/admin/settings', {
-        method: 'PATCH',
+      const res = await fetch('/api/admin/branches', {
+        method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          kind: 'branch',
-          collegeId: defaultCollegeId,
           code: newBranchCode.trim(),
           shortName: newBranchShort.trim(),
           name: newBranchName.trim(),
-          totalSemesters: 8,
+          defaultSemesters: 8,
           isActive: true,
+          applyToAllColleges: false,
         }),
       });
       const data = (await res.json().catch(() => ({}))) as { error?: string; message?: string };
       if (!res.ok) {
-        setToast({ type: 'err', text: data.error || 'Could not add branch.' });
+        setToast({ type: 'err', text: data.error || 'Could not add master branch.' });
         return;
       }
       setNewBranchCode('');
       setNewBranchShort('');
       setNewBranchName('');
       await refreshBundle();
-      setToast({ type: 'ok', text: data.message || 'Branch saved.' });
+      setToast({ type: 'ok', text: data.message || 'Master branch added.' });
     } catch {
       setToast({ type: 'err', text: 'Network error while adding branch.' });
     } finally {
@@ -347,38 +378,33 @@ export function AdminSettingsView({
     }
   };
 
-  const toggleBranchActive = async (branch: BranchRow) => {
+  const toggleMasterBranchActive = async (branch: MasterBranchRow) => {
     if (!isSuperAdmin) {
       setToast({ type: 'err', text: 'Super Admin role is required to update branches.' });
       return;
     }
     setSavingCatalog(true);
     try {
-      const res = await fetch('/api/admin/settings', {
+      const res = await fetch('/api/admin/branches', {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          kind: 'branch',
+          action: 'toggle_master_active',
           id: branch.id,
-          collegeId: branch.college_id,
-          code: branch.code,
-          shortName: branch.short_name,
-          name: branch.name,
-          totalSemesters: branch.total_semesters,
           isActive: !branch.is_active,
         }),
       });
-      const data = (await res.json().catch(() => ({}))) as { error?: string };
+      const data = (await res.json().catch(() => ({}))) as { error?: string; message?: string };
       if (!res.ok) {
         setToast({ type: 'err', text: data.error || 'Could not update branch status.' });
         return;
       }
-      setBranches((prev) =>
+      setMasterBranches((prev) =>
         prev.map((b) =>
           b.id === branch.id ? { ...b, is_active: !branch.is_active } : b
         )
       );
-      setToast({ type: 'ok', text: `${branch.short_name} status updated.` });
+      setToast({ type: 'ok', text: data.message || `${branch.short_name} status updated.` });
     } catch {
       setToast({ type: 'err', text: 'Network error while updating branch status.' });
     } finally {
@@ -1223,58 +1249,74 @@ export function AdminSettingsView({
               {branches.length} college mappings · {subjects.length} subjects)
             </h3>
           </div>
-          {!isSuperAdmin && (
-            <span className="inline-flex items-center gap-1 rounded-full border border-amber-500/35 bg-amber-500/12 px-2.5 py-0.5 text-[10px] font-semibold text-amber-700 dark:text-amber-300">
-              <Lock className="h-3 w-3" aria-hidden="true" />
-              Super Admin Required to Edit
-            </span>
-          )}
+          <div className="flex flex-wrap items-center gap-2">
+            <Link
+              href="/admin/branches"
+              className="inline-flex items-center gap-1.5 rounded-full border border-[var(--accent-border)] bg-[var(--accent-soft)] px-3 py-1.5 text-[11px] font-semibold text-[var(--accent)] hover:opacity-90"
+            >
+              <GitBranch className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>Manage College Availability</span>
+            </Link>
+            {!isSuperAdmin && (
+              <span className="inline-flex items-center gap-1 rounded-full border border-amber-500/35 bg-amber-500/12 px-2.5 py-0.5 text-[10px] font-semibold text-amber-700 dark:text-amber-300">
+                <Lock className="h-3 w-3" aria-hidden="true" />
+                Super Admin Required to Edit
+              </span>
+            )}
+          </div>
         </div>
 
         <div className="grid gap-5 lg:grid-cols-2">
-          {/* Branches List & Add Branch */}
+          {/* Unique Master Branches List & Quick Add */}
           <div className="space-y-3">
             <div className="flex items-center justify-between gap-2">
               <p className="font-mono text-[10px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
-                Configured College Branches ({filteredBranches.length})
+                Master Branches ({filteredMasterBranches.length} unique)
               </p>
             </div>
             <input
               type="search"
               value={branchSearch}
               onChange={(e) => setBranchSearch(e.target.value)}
-              placeholder="Filter branches by name, code, or college..."
+              placeholder="Filter master branches by name or code..."
               className="liquid-input px-3 py-1.5 text-xs"
             />
             <div className="max-h-64 space-y-2 overflow-y-auto pr-1">
-              {filteredBranches.map((branch) => (
-                <div
-                  key={branch.id}
-                  className="flex items-center justify-between gap-2 rounded-xl border border-[var(--glass-stroke)] bg-[var(--glass-surface-subtle)] px-3 py-2 text-xs"
-                >
-                  <div className="min-w-0">
-                    <p className="truncate font-semibold text-[var(--text-primary)]">
-                      {branch.short_name} ({branch.code})
-                    </p>
-                    <p className="truncate text-[11px] text-[var(--text-muted)]">
-                      {branch.name} · {collegeNameById.get(branch.college_id) ?? 'College'}
-                    </p>
-                  </div>
-                  <button
-                    type="button"
-                    disabled={savingCatalog || !isSuperAdmin}
-                    onClick={() => toggleBranchActive(branch)}
-                    className={cn(
-                      'shrink-0 rounded-full border px-2.5 py-0.5 text-[10px] font-semibold disabled:opacity-60',
-                      branch.is_active
-                        ? 'border-emerald-500/35 bg-emerald-500/12 text-emerald-700 dark:text-emerald-300'
-                        : 'border-[var(--glass-stroke)] bg-[var(--glass-surface)] text-[var(--text-muted)]'
-                    )}
+              {filteredMasterBranches.map((branch) => {
+                const offeredCount = collegeCountByMasterId.get(branch.id) ?? 0;
+                return (
+                  <div
+                    key={branch.id}
+                    className="flex items-center justify-between gap-2 rounded-xl border border-[var(--glass-stroke)] bg-[var(--glass-surface-subtle)] px-3 py-2 text-xs"
                   >
-                    {branch.is_active ? 'Active' : 'Disabled'}
-                  </button>
-                </div>
-              ))}
+                    <div className="min-w-0">
+                      <p className="truncate font-semibold text-[var(--text-primary)]">
+                        {branch.name}{' '}
+                        <span className="font-mono text-[10px] text-[var(--accent)]">
+                          ({branch.code})
+                        </span>
+                      </p>
+                      <p className="truncate text-[11px] text-[var(--text-muted)]">
+                        Short: {branch.short_name} · Offered in {offeredCount}/{colleges.length}{' '}
+                        colleges
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      disabled={savingCatalog || !isSuperAdmin || masterBranches.length === 0}
+                      onClick={() => toggleMasterBranchActive(branch)}
+                      className={cn(
+                        'shrink-0 rounded-full border px-2.5 py-0.5 text-[10px] font-semibold disabled:opacity-60',
+                        branch.is_active
+                          ? 'border-emerald-500/35 bg-emerald-500/12 text-emerald-700 dark:text-emerald-300'
+                          : 'border-[var(--glass-stroke)] bg-[var(--glass-surface)] text-[var(--text-muted)]'
+                      )}
+                    >
+                      {branch.is_active ? 'Active' : 'Inactive'}
+                    </button>
+                  </div>
+                );
+              })}
             </div>
 
             <form

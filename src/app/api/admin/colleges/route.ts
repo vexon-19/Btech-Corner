@@ -263,23 +263,51 @@ export async function PATCH(request: Request) {
     }
     const newCollegeId = colInsert.data[0].id;
 
-    // Seed all 10 standard engineering branches so students can register immediately
+    // Seed all active master engineering branches so students can register immediately
+    const masterBranchesRes = await supabaseRestRequest<
+      {
+        id: string;
+        code: string;
+        name: string;
+        short_name: string;
+        default_semesters: number;
+        display_order: number;
+      }[]
+    >(
+      '/master_branches?is_active=eq.true&order=display_order.asc,name.asc&select=id,code,name,short_name,default_semesters,display_order',
+      { useServiceRole: true, expectedErrorCodes: ['42P01', 'PGRST205'] },
+    );
+
+    const branchRowsToSeed =
+      masterBranchesRes.data && masterBranchesRes.data.length > 0
+        ? masterBranchesRes.data.map((mb) => ({
+            college_id: newCollegeId,
+            master_branch_id: mb.id,
+            code: mb.code,
+            name: mb.name,
+            short_name: mb.short_name,
+            total_semesters: mb.default_semesters,
+            display_order: mb.display_order,
+            is_active: true,
+          }))
+        : [
+            { college_id: newCollegeId, code: 'CSE', name: 'Computer Science & Engineering', short_name: 'CSE', total_semesters: 8, display_order: 1, is_active: true },
+            { college_id: newCollegeId, code: 'IT', name: 'Information Technology', short_name: 'IT', total_semesters: 8, display_order: 2, is_active: true },
+            { college_id: newCollegeId, code: 'ECE', name: 'Electronics & Communication', short_name: 'ECE', total_semesters: 8, display_order: 3, is_active: true },
+            { college_id: newCollegeId, code: 'EE', name: 'Electrical Engineering', short_name: 'EE', total_semesters: 8, display_order: 4, is_active: true },
+            { college_id: newCollegeId, code: 'ME', name: 'Mechanical Engineering', short_name: 'ME', total_semesters: 8, display_order: 5, is_active: true },
+            { college_id: newCollegeId, code: 'CE', name: 'Civil Engineering', short_name: 'CE', total_semesters: 8, display_order: 6, is_active: true },
+            { college_id: newCollegeId, code: 'CSE-AIML', name: 'CSE (AI & Machine Learning)', short_name: 'CSE AI & ML', total_semesters: 8, display_order: 7, is_active: true },
+            { college_id: newCollegeId, code: 'CSE-CYB', name: 'CSE (Cybersecurity)', short_name: 'CSE Cybersecurity', total_semesters: 8, display_order: 8, is_active: true },
+            { college_id: newCollegeId, code: 'CSE-DS', name: 'CSE (Data Science)', short_name: 'CSE Data Science', total_semesters: 8, display_order: 9, is_active: true },
+            { college_id: newCollegeId, code: 'CHE', name: 'Chemical Engineering', short_name: 'Chemical', total_semesters: 8, display_order: 10, is_active: true },
+          ];
+
     const branchRes = await supabaseRestRequest('/branches', {
       method: 'POST',
       useServiceRole: true,
       prefer: 'return=minimal',
-      body: [
-        { college_id: newCollegeId, code: 'CSE', name: 'Computer Science & Engineering', short_name: 'CSE', total_semesters: 8, display_order: 1, is_active: true },
-        { college_id: newCollegeId, code: 'IT', name: 'Information Technology', short_name: 'IT', total_semesters: 8, display_order: 2, is_active: true },
-        { college_id: newCollegeId, code: 'ECE', name: 'Electronics & Communication', short_name: 'ECE', total_semesters: 8, display_order: 3, is_active: true },
-        { college_id: newCollegeId, code: 'EE', name: 'Electrical Engineering', short_name: 'EE', total_semesters: 8, display_order: 4, is_active: true },
-        { college_id: newCollegeId, code: 'ME', name: 'Mechanical Engineering', short_name: 'ME', total_semesters: 8, display_order: 5, is_active: true },
-        { college_id: newCollegeId, code: 'CE', name: 'Civil Engineering', short_name: 'CE', total_semesters: 8, display_order: 6, is_active: true },
-        { college_id: newCollegeId, code: 'CSE-AIML', name: 'CSE (AI & Machine Learning)', short_name: 'CSE AI & ML', total_semesters: 8, display_order: 7, is_active: true },
-        { college_id: newCollegeId, code: 'CSE-CYB', name: 'CSE (Cybersecurity)', short_name: 'CSE Cybersecurity', total_semesters: 8, display_order: 8, is_active: true },
-        { college_id: newCollegeId, code: 'CSE-DS', name: 'CSE (Data Science)', short_name: 'CSE Data Science', total_semesters: 8, display_order: 9, is_active: true },
-        { college_id: newCollegeId, code: 'CHE', name: 'Chemical Engineering', short_name: 'Chemical', total_semesters: 8, display_order: 10, is_active: true },
-      ],
+      body: branchRowsToSeed,
     });
     if (branchRes.error) {
       return NextResponse.json(

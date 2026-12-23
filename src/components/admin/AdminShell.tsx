@@ -16,6 +16,7 @@ import {
   ChevronDown,
   Crown,
   FileWarning,
+  GitBranch,
   LayoutDashboard,
   LogOut,
   Megaphone,
@@ -57,6 +58,7 @@ const ADMIN_NAV_GROUPS: {
     items: [
       { label: 'Students', href: '/admin/students', icon: Users },
       { label: 'Colleges', href: '/admin/colleges', icon: Building2 },
+      { label: 'Academic Branches', href: '/admin/branches', icon: GitBranch },
       { label: 'College Reps', href: '/admin/representatives', icon: BadgeCheck },
       { label: 'Verifications', href: '/admin/verifications', icon: ShieldCheck },
       { label: 'Contributors', href: '/admin/contributors', icon: Award },

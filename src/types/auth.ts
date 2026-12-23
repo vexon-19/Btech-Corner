@@ -19,6 +19,7 @@ export interface CollegeOption {
 
 export interface BranchOption {
   id: string;
+  masterBranchId?: string | null;
   collegeId: string;
   code: string;
   name: string;

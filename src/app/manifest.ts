@@ -3,13 +3,17 @@ import { SITE_CONFIG } from '@/config/site';
 
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: `${SITE_CONFIG.shortName} — ${SITE_CONFIG.tagline}`,
-    short_name: SITE_CONFIG.shortName,
+    id: '/',
+    name: 'BTech Corner',
+    short_name: 'BTech Corner',
     description: SITE_CONFIG.description,
     start_url: '/',
+    scope: '/',
     display: 'standalone',
+    orientation: 'portrait-primary',
     background_color: '#FFFFFF',
     theme_color: '#2563EB',
+    categories: ['education', 'productivity', 'social'],
     icons: [
       {
         src: '/icons/favicon-32x32.png',

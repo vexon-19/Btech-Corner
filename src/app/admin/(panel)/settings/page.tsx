@@ -35,6 +35,7 @@ export default async function AdminSettingsPage() {
       emailAlertState={emailAlertState}
       initialStaff={bundle.staff}
       colleges={bundle.colleges}
+      initialMasterBranches={bundle.masterBranches}
       initialBranches={bundle.branches}
       semesters={bundle.semesters}
       initialSubjects={bundle.subjects}

@@ -37,14 +37,43 @@ export async function PATCH(request: Request) {
 
     const item = parsedCat.data;
     if (item.kind === 'branch') {
-      const payload = {
+      const normalizedCode = item.code.toUpperCase();
+      // Resolve or create centralized master branch first so college mappings never orphan
+      let masterBranchId: string | null = null;
+      const masterLookup = await supabaseRestRequest<{ id: string }[]>(
+        `/master_branches?or=(code.ilike.${encodeURIComponent(normalizedCode)},name.ilike.${encodeURIComponent(item.name)})&select=id&limit=1`,
+        { useServiceRole: true, expectedErrorCodes: ['42P01', 'PGRST205'] },
+      );
+      if (!masterLookup.error && masterLookup.data?.[0]) {
+        masterBranchId = masterLookup.data[0].id;
+      } else if (!masterLookup.error && !item.id) {
+        const masterCreate = await supabaseRestRequest<{ id: string }[]>('/master_branches', {
+          method: 'POST',
+          useServiceRole: true,
+          prefer: 'return=representation',
+          expectedErrorCodes: ['23505', '42P01', 'PGRST205'],
+          body: {
+            code: normalizedCode,
+            name: item.name,
+            short_name: item.shortName,
+            default_semesters: item.totalSemesters,
+            is_active: item.isActive,
+          },
+        });
+        masterBranchId = masterCreate.data?.[0]?.id ?? null;
+      }
+
+      const payload: Record<string, unknown> = {
         college_id: item.collegeId,
-        code: item.code.toUpperCase(),
+        code: normalizedCode,
         name: item.name,
         short_name: item.shortName,
         total_semesters: item.totalSemesters,
         is_active: item.isActive,
       };
+      if (masterBranchId) {
+        payload.master_branch_id = masterBranchId;
+      }
       const res = item.id
         ? await supabaseRestRequest(`/branches?id=eq.${encodeURIComponent(item.id)}`, {
             method: 'PATCH',

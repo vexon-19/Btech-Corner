@@ -145,8 +145,19 @@ interface RawReportRow {
   created_at: string;
 }
 
+interface RawMasterBranchRow {
+  id: string;
+  code: string;
+  name: string;
+  short_name: string;
+  default_semesters: number;
+  is_active: boolean;
+  display_order: number;
+}
+
 interface RawBranchRow {
   id: string;
+  master_branch_id?: string | null;
   college_id: string;
   code: string;
   name: string;
@@ -597,9 +608,17 @@ export async function getAdminAnalyticsData(
       { useServiceRole: true },
     ),
     fetchAllSupabaseRows<RawBranchRow>(
-      '/branches?is_active=eq.true&order=display_order.asc&select=id,college_id,code,name,short_name,total_semesters,is_active',
-      { useServiceRole: true },
-    ),
+      '/branches?is_active=eq.true&order=display_order.asc&select=id,master_branch_id,college_id,code,name,short_name,total_semesters,is_active',
+      { useServiceRole: true, expectedErrorCodes: ['42703', 'PGRST204'] },
+    ).then(async (res) => {
+      if (res.error && (res.code === '42703' || res.code === 'PGRST204')) {
+        return fetchAllSupabaseRows<RawBranchRow>(
+          '/branches?is_active=eq.true&order=display_order.asc&select=id,college_id,code,name,short_name,total_semesters,is_active',
+          { useServiceRole: true },
+        );
+      }
+      return res;
+    }),
     supabaseRestRequest<RawSemesterRow[]>(
       '/semesters?is_active=eq.true&order=number.asc&select=id,number,label,is_active',
       { useServiceRole: true },
@@ -652,7 +671,6 @@ export async function getAdminAnalyticsData(
   const rawBranches = branchesRes.data ?? [];
   const semesters = semestersRes.data ?? [];
   const votes = votesRes.data ?? [];
-  const collegeMap = new Map((collegesRes.data ?? []).map((c) => [c.id, c]));
 
   // Deduplicate strictly by branch UUID primary key (never merge same-named branches across colleges)
   const branchById = new Map<string, RawBranchRow>();
@@ -689,61 +707,84 @@ export async function getAdminAnalyticsData(
 
   const branchNameMap = new Map(branches.map((b) => [b.id, b.name]));
 
-  // Aggregate distinct IDs per branch UUID so multi-row joins or duplicate reads can never inflate counts
-  const studentsByBranch = new Map<string, Set<string>>();
+  const masterMetaByBranchId = new Map<
+    string,
+    { key: string; name: string; shortName: string }
+  >();
+  for (const b of branches) {
+    const key = b.master_branch_id || `${b.short_name || b.code || b.name}`.trim().toLowerCase();
+    const cur = masterMetaByBranchId.get(key);
+    if (!cur) {
+      masterMetaByBranchId.set(key, {
+        key,
+        name: b.name,
+        shortName: b.short_name || b.code || b.name,
+      });
+    } else if (b.name.length > cur.name.length) {
+      cur.name = b.name;
+    }
+  }
+
+  const branchKeyByUuid = new Map<string, string>();
+  for (const b of branches) {
+    branchKeyByUuid.set(
+      b.id,
+      b.master_branch_id || `${b.short_name || b.code || b.name}`.trim().toLowerCase(),
+    );
+  }
+
+  const studentsByMaster = new Map<string, Set<string>>();
   for (const s of studentsOnly) {
     if (!s.branch_id) continue;
-    let bucket = studentsByBranch.get(s.branch_id);
+    const mk = branchKeyByUuid.get(s.branch_id) ?? s.branch_id;
+    let bucket = studentsByMaster.get(mk);
     if (!bucket) {
       bucket = new Set<string>();
-      studentsByBranch.set(s.branch_id, bucket);
+      studentsByMaster.set(mk, bucket);
     }
     bucket.add(s.id);
   }
 
-  const resourcesByBranch = new Map<string, Set<string>>();
+  const resourcesByMaster = new Map<string, Set<string>>();
   for (const r of filteredResources) {
     if (!r.branch_id) continue;
-    let bucket = resourcesByBranch.get(r.branch_id);
+    const mk = branchKeyByUuid.get(r.branch_id) ?? r.branch_id;
+    let bucket = resourcesByMaster.get(mk);
     if (!bucket) {
       bucket = new Set<string>();
-      resourcesByBranch.set(r.branch_id, bucket);
+      resourcesByMaster.set(mk, bucket);
     }
     bucket.add(r.id);
   }
 
-  const discussionsByBranch = new Map<string, Set<string>>();
+  const discussionsByMaster = new Map<string, Set<string>>();
   for (const d of filteredDiscussions) {
     if (!d.branch_id) continue;
-    let bucket = discussionsByBranch.get(d.branch_id);
+    const mk = branchKeyByUuid.get(d.branch_id) ?? d.branch_id;
+    let bucket = discussionsByMaster.get(mk);
     if (!bucket) {
       bucket = new Set<string>();
-      discussionsByBranch.set(d.branch_id, bucket);
+      discussionsByMaster.set(mk, bucket);
     }
     bucket.add(d.id);
   }
 
-  const branchDistribution: AdminBranchDistributionItem[] = branches
-    .map((b) => {
-      const col = collegeMap.get(b.college_id);
-      return {
-        branchId: b.id,
-        branchName: b.name,
-        branchShortName: b.short_name,
-        collegeId: b.college_id,
-        collegeName: col?.name ?? 'College',
-        collegeShortName: col?.short_name ?? 'College',
-        studentsCount: studentsByBranch.get(b.id)?.size ?? 0,
-        resourcesCount: resourcesByBranch.get(b.id)?.size ?? 0,
-        discussionsCount: discussionsByBranch.get(b.id)?.size ?? 0,
-      };
-    })
+  const branchDistribution: AdminBranchDistributionItem[] = Array.from(
+    masterMetaByBranchId.values(),
+  )
+    .map((m) => ({
+      branchId: m.key,
+      branchName: m.name,
+      branchShortName: m.shortName,
+      collegeShortName: 'All colleges',
+      studentsCount: studentsByMaster.get(m.key)?.size ?? 0,
+      resourcesCount: resourcesByMaster.get(m.key)?.size ?? 0,
+      discussionsCount: discussionsByMaster.get(m.key)?.size ?? 0,
+    }))
     .sort((a, b) => {
       const scoreA = a.studentsCount + a.resourcesCount + a.discussionsCount;
       const scoreB = b.studentsCount + b.resourcesCount + b.discussionsCount;
       if (scoreB !== scoreA) return scoreB - scoreA;
-      const colCmp = (a.collegeShortName ?? '').localeCompare(b.collegeShortName ?? '');
-      if (colCmp !== 0) return colCmp;
       return a.branchName.localeCompare(b.branchName);
     });
 
@@ -854,7 +895,7 @@ export async function getAdminAnalyticsData(
           (s.severity === 'high' || s.severity === 'critical'),
       ).length,
       suspendedAccounts: profiles.filter((p) => p.is_suspended).length,
-      totalBranches: deduplicateBranches(
+      totalBranches: branchDistribution.length || deduplicateBranches(
         branches.map((b) => ({
           id: b.id,
           name: b.name,
@@ -1374,6 +1415,7 @@ export async function getAdminSettingsBundle(): Promise<{
   settings: PlatformSettingsRecord;
   staff: StaffMemberItem[];
   colleges: RawCollegeRow[];
+  masterBranches: RawMasterBranchRow[];
   branches: RawBranchRow[];
   semesters: RawSemesterRow[];
   subjects: {
@@ -1407,6 +1449,7 @@ export async function getAdminSettingsBundle(): Promise<{
       settings: defaultSettings,
       staff: [],
       colleges: [],
+      masterBranches: [],
       branches: [],
       semesters: [],
       subjects: [],
@@ -1424,15 +1467,27 @@ export async function getAdminSettingsBundle(): Promise<{
     );
   }
 
-  const [profiles, collegesRes, branchesRes, semRes, subjRes] = await Promise.all([
+  const [profiles, collegesRes, mastersRes, branchesRes, semRes, subjRes] = await Promise.all([
     fetchProfilesSafe(),
     fetchAllSupabaseRows<RawCollegeRow>('/colleges?order=created_at.asc&select=id,short_name,name', {
       useServiceRole: true,
     }),
-    fetchAllSupabaseRows<RawBranchRow>(
-      '/branches?order=display_order.asc&select=id,college_id,code,name,short_name,total_semesters,is_active',
-      { useServiceRole: true },
+    supabaseRestRequest<RawMasterBranchRow[]>(
+      '/master_branches?order=display_order.asc,name.asc&select=id,code,name,short_name,default_semesters,is_active,display_order',
+      { useServiceRole: true, expectedErrorCodes: ['42P01', 'PGRST205'] },
     ),
+    fetchAllSupabaseRows<RawBranchRow>(
+      '/branches?order=display_order.asc&select=id,master_branch_id,college_id,code,name,short_name,total_semesters,is_active',
+      { useServiceRole: true, expectedErrorCodes: ['42703', 'PGRST204'] },
+    ).then(async (res) => {
+      if (res.error && (res.code === '42703' || res.code === 'PGRST204')) {
+        return fetchAllSupabaseRows<RawBranchRow>(
+          '/branches?order=display_order.asc&select=id,college_id,code,name,short_name,total_semesters,is_active',
+          { useServiceRole: true },
+        );
+      }
+      return res;
+    }),
     supabaseRestRequest<RawSemesterRow[]>(
       '/semesters?order=number.asc&select=id,number,label,is_active',
       { useServiceRole: true },
@@ -1483,6 +1538,7 @@ export async function getAdminSettingsBundle(): Promise<{
         createdAt: p.created_at,
       })),
     colleges: collegesRes.data ?? [],
+    masterBranches: mastersRes.error ? [] : (mastersRes.data ?? []),
     branches: branchesRes.data ?? [],
     semesters: semRes.data ?? [],
     subjects: subjRes.data ?? [],

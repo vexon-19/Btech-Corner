@@ -6,6 +6,7 @@ import { ACADEMIC_CATEGORIES } from '@/data/categories';
 import { NavbarLogoMark } from '@/components/brand/NavbarLogoMark';
 import { AdminPortalButton } from '@/components/layout/AdminPortalButton';
 import { ReportBugButton } from '@/components/support/ReportBugButton';
+import { InstallAppButton } from '@/components/pwa/InstallAppButton';
 
 export function SiteFooter() {
   const year = new Date().getFullYear();
@@ -173,6 +174,7 @@ export function SiteFooter() {
             <p className="hidden font-mono tracking-[0.14em] uppercase text-[var(--accent)] md:block">
               {SITE_CONFIG.tagline} · Built with integrity
             </p>
+            <InstallAppButton variant="footer" />
             <ReportBugButton />
             <AdminPortalButton variant="footer" />
           </div>

@@ -290,7 +290,7 @@ export function AdminOverviewView({
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
         <AdminHorizontalBarList
           title="Branch-Wise Distribution"
-          subtitle="Distinct students and uploaded materials per college branch UUID. Toggle All to inspect every branch."
+          subtitle="Distinct students and uploaded materials aggregated per master academic branch across all colleges."
           searchable
           activeOnlyToggle
           defaultActiveOnly={bundle.branchDistribution.some(
@@ -300,7 +300,7 @@ export function AdminOverviewView({
           items={bundle.branchDistribution.map((b) => ({
             key: b.branchId,
             label: b.branchName,
-            subLabel: b.collegeShortName || b.collegeName || undefined,
+            subLabel: b.branchShortName || undefined,
             value: b.studentsCount + b.resourcesCount,
             secondaryText: `${b.studentsCount} student${b.studentsCount === 1 ? '' : 's'} · ${b.resourcesCount} resource${b.resourcesCount === 1 ? '' : 's'}`,
           }))}

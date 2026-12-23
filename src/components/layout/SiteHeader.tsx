@@ -29,6 +29,7 @@ import { ProfileAvatarMenu, type NavUserSummary } from '@/components/layout/Prof
 import { NotificationBell } from '@/components/layout/NotificationBell';
 import { CompactThemeModeSwitch } from '@/components/theme/CompactThemeModeSwitch';
 import { ThemeCustomizer } from '@/components/theme/ThemeCustomizer';
+import { InstallAppButton } from '@/components/pwa/InstallAppButton';
 import { LiquidButton, LiquidLinkButton } from '@/components/ui/LiquidButton';
 import { UserAvatar } from '@/components/ui/UserAvatar';
 import { cn } from '@/lib/utils';
@@ -420,6 +421,12 @@ export function SiteHeader() {
                     </LiquidLinkButton>
                   </div>
                 )}
+
+                {/* Install App (hidden when already installed or unsupported) */}
+                <InstallAppButton
+                  variant="drawer"
+                  onAction={() => setOpenForPathname(null)}
+                />
 
                 {/* Appearance Mode tucked inside More */}
                 <div className="border-t border-[var(--border-default)] pt-4">

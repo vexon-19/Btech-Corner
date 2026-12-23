@@ -4,6 +4,7 @@ import './globals.css';
 import { SITE_CONFIG } from '@/config/site';
 import { THEME_INIT_SCRIPT } from '@/lib/theme-script';
 import { ThemeProvider } from '@/components/theme/ThemeProvider';
+import { PwaProvider } from '@/components/pwa/PwaProvider';
 import { MotionRoot } from '@/components/layout/MotionRoot';
 import { getAvailableBackgroundVideos } from '@/lib/background-assets';
 import { AnimatedBackground } from '@/components/layout/AnimatedBackground';
@@ -87,6 +88,14 @@ export const metadata: Metadata = {
     apple: [{ url: '/apple-icon.png', sizes: '180x180', type: 'image/png' }],
   },
   manifest: '/manifest.webmanifest',
+  appleWebApp: {
+    capable: true,
+    statusBarStyle: 'default',
+    title: 'BTech Corner',
+  },
+  formatDetection: {
+    telephone: false,
+  },
 };
 
 export default function RootLayout({
@@ -118,18 +127,20 @@ export default function RootLayout({
         </a>
 
         <ThemeProvider>
-          <MotionRoot>
-            <AnimatedBackground videoSources={backgroundVideos} />
-            <div className="relative flex min-h-screen flex-col">
-              <SiteHeader />
-              <main id="main-content" className="flex-1 pb-[calc(4.5rem+env(safe-area-inset-bottom))] xl:pb-0">
-                {children}
-              </main>
-              <SiteFooter />
-            </div>
-            <MobileBottomNav />
-            <ShreeGlobalMount />
-          </MotionRoot>
+          <PwaProvider>
+            <MotionRoot>
+              <AnimatedBackground videoSources={backgroundVideos} />
+              <div className="relative flex min-h-screen flex-col">
+                <SiteHeader />
+                <main id="main-content" className="flex-1 pb-[calc(4.5rem+env(safe-area-inset-bottom))] xl:pb-0">
+                  {children}
+                </main>
+                <SiteFooter />
+              </div>
+              <MobileBottomNav />
+              <ShreeGlobalMount />
+            </MotionRoot>
+          </PwaProvider>
         </ThemeProvider>
       </body>
     </html>

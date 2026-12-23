@@ -66,14 +66,26 @@ interface DbCollegeRow {
   is_active: boolean;
 }
 
+interface DbMasterBranchEmbed {
+  id: string;
+  code: string;
+  name: string;
+  short_name: string;
+  default_semesters: number;
+  is_active: boolean;
+  display_order: number;
+}
+
 interface DbBranchRow {
   id: string;
+  master_branch_id?: string | null;
   college_id: string;
   code: string;
   name: string;
   short_name: string;
   total_semesters: number;
   is_active: boolean;
+  master_branches?: DbMasterBranchEmbed | null;
 }
 
 interface DbSemesterRow {
@@ -118,13 +130,27 @@ async function fetchCollegesWithCompat(useServiceRole: boolean) {
   );
 }
 
+async function fetchBranchesWithCompat(useServiceRole: boolean) {
+  const extended = await fetchAllSupabaseRows<DbBranchRow>(
+    '/branches?is_active=eq.true&order=display_order.asc,name.asc&select=id,master_branch_id,college_id,code,name,short_name,total_semesters,is_active,master_branches(id,code,name,short_name,default_semesters,is_active,display_order)',
+    { useServiceRole, maxPages: 5, expectedErrorCodes: ['42703', 'PGRST204', 'PGRST200'] },
+  );
+  if (
+    !extended.error ||
+    (extended.code !== '42703' && extended.code !== 'PGRST204' && extended.code !== 'PGRST200')
+  ) {
+    return extended;
+  }
+  return fetchAllSupabaseRows<DbBranchRow>(
+    '/branches?is_active=eq.true&order=display_order.asc,name.asc&select=id,college_id,code,name,short_name,total_semesters,is_active',
+    { useServiceRole, maxPages: 5 },
+  );
+}
+
 async function fetchCatalogTables(useServiceRole: boolean): Promise<CatalogQueryBundle> {
   const [collegesRes, branchesRes, semestersRes, statesRes, citiesRes] = await Promise.all([
     fetchCollegesWithCompat(useServiceRole),
-    fetchAllSupabaseRows<DbBranchRow>(
-      '/branches?is_active=eq.true&order=display_order.asc,name.asc&select=id,college_id,code,name,short_name,total_semesters,is_active',
-      { useServiceRole, maxPages: 5 },
-    ),
+    fetchBranchesWithCompat(useServiceRole),
     supabaseRestRequest<DbSemesterRow[]>(
       '/semesters?is_active=eq.true&order=number.asc&select=id,number,label,is_active',
       { useServiceRole },
@@ -227,7 +253,16 @@ export async function getAcademicCatalog(): Promise<AcademicCatalog> {
   const activeColleges = (collegesRes.data ?? []).filter(
     (c) => c.is_active === true && (!c.approval_status || c.approval_status === 'approved'),
   );
-  const activeBranches = (branchesRes.data ?? []).filter((b) => b.is_active === true);
+  const activeBranches = (branchesRes.data ?? [])
+    .filter((b) => b.is_active === true && b.master_branches?.is_active !== false)
+    .sort((a, b) => {
+      const orderA = a.master_branches?.display_order ?? 999;
+      const orderB = b.master_branches?.display_order ?? 999;
+      if (orderA !== orderB) return orderA - orderB;
+      const nameA = a.master_branches?.name ?? a.name;
+      const nameB = b.master_branches?.name ?? b.name;
+      return nameA.localeCompare(nameB, undefined, { sensitivity: 'base' });
+    });
   const activeSemesters = (semestersRes.data ?? []).filter((s) => s.is_active === true);
 
   if (
@@ -270,11 +305,12 @@ export async function getAcademicCatalog(): Promise<AcademicCatalog> {
     colleges: mappedColleges,
     branches: activeBranches.map((b) => ({
       id: b.id,
+      masterBranchId: b.master_branch_id ?? b.master_branches?.id ?? null,
       collegeId: b.college_id,
-      code: b.code,
-      name: b.name,
-      shortName: b.short_name,
-      totalSemesters: b.total_semesters,
+      code: b.master_branches?.code ?? b.code,
+      name: b.master_branches?.name ?? b.name,
+      shortName: b.master_branches?.short_name ?? b.short_name,
+      totalSemesters: b.total_semesters || b.master_branches?.default_semesters || 8,
     })),
     semesters: (activeSemesters.length ? activeSemesters : FALLBACK_SEMESTERS).map((s) => ({
       id: s.id,
@@ -352,10 +388,31 @@ export async function validateAcademicSelection(input: {
       `/colleges?id=eq.${encodeURIComponent(input.collegeId)}&select=id,is_active`,
       input.accessToken,
     ),
-    queryCatalogRecordWithFallback<{ id: string; college_id: string; is_active: boolean }>(
-      `/branches?id=eq.${encodeURIComponent(input.branchId)}&select=id,college_id,is_active`,
+    queryCatalogRecordWithFallback<{
+      id: string;
+      college_id: string;
+      is_active: boolean;
+      master_branches?: { is_active?: boolean } | null;
+    }>(
+      `/branches?id=eq.${encodeURIComponent(input.branchId)}&select=id,college_id,is_active,master_branches(is_active)`,
       input.accessToken,
-    ),
+    ).then(async (res) => {
+      if (
+        res.error &&
+        (res.code === '42703' || res.code === 'PGRST204' || res.code === 'PGRST200')
+      ) {
+        return queryCatalogRecordWithFallback<{
+          id: string;
+          college_id: string;
+          is_active: boolean;
+          master_branches?: { is_active?: boolean } | null;
+        }>(
+          `/branches?id=eq.${encodeURIComponent(input.branchId)}&select=id,college_id,is_active`,
+          input.accessToken,
+        );
+      }
+      return res;
+    }),
     queryCatalogRecordWithFallback<{ id: number; is_active: boolean }>(
       `/semesters?number=eq.${input.currentSemester}&select=id,is_active`,
       input.accessToken,
@@ -420,7 +477,12 @@ export async function validateAcademicSelection(input: {
   }
 
   const branchRecord = branchCheck.data?.[0];
-  if (!branchRecord || branchRecord.college_id !== collegeRecord.id || branchRecord.is_active !== true) {
+  if (
+    !branchRecord ||
+    branchRecord.college_id !== collegeRecord.id ||
+    branchRecord.is_active !== true ||
+    branchRecord.master_branches?.is_active === false
+  ) {
     return {
       ok: false,
       status: 400,

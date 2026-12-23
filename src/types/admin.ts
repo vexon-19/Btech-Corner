@@ -400,3 +400,32 @@ export interface StaffMemberItem {
   isSuspended: boolean;
   createdAt: string;
 }
+
+export interface MasterBranchItem {
+  id: string;
+  code: string;
+  name: string;
+  shortName: string;
+  defaultSemesters: number;
+  isActive: boolean;
+  displayOrder: number;
+  collegeCount: number;
+  activeCollegeCount: number;
+  studentsCount: number;
+  resourcesCount: number;
+  createdAt?: string;
+  updatedAt?: string;
+}
+
+export interface CollegeBranchMappingItem {
+  id: string;
+  collegeId: string;
+  masterBranchId: string;
+  code: string;
+  name: string;
+  shortName: string;
+  totalSemesters: number;
+  isActive: boolean;
+  studentsCount: number;
+  resourcesCount: number;
+}
