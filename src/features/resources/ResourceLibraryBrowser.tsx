@@ -26,6 +26,7 @@ import { IdentityBadge } from '@/components/ui/IdentityBadge';
 import { deduplicateBranches } from '@/lib/branch-utils';
 import { RESOURCE_TYPES } from '@/lib/validations/resource';
 import type { AcademicCatalog } from '@/types/auth';
+import type { UniversityOption } from '@/lib/universities';
 import type {
   LibraryResourceItem,
   ResourceCategoryOption,
@@ -44,6 +45,7 @@ interface ResourceLibraryBrowserProps {
   initialScope?: 'college' | 'all';
   categories: ResourceCategoryOption[];
   catalog: AcademicCatalog;
+  universities?: UniversityOption[];
   studentContext?: {
     collegeId: string;
     collegeName?: string;
@@ -76,6 +78,7 @@ export function ResourceLibraryBrowser({
   initialScope = 'all',
   categories,
   catalog,
+  universities = [],
   studentContext,
 }: ResourceLibraryBrowserProps) {
   const router = useRouter();
@@ -90,6 +93,7 @@ export function ResourceLibraryBrowser({
 
   const [q, setQ] = useState(initialFilters.q);
   const [collegeId, setCollegeId] = useState(initialFilters.collegeId);
+  const [universityId, setUniversityId] = useState(initialFilters.universityId ?? '');
   const [branchId, setBranchId] = useState(initialFilters.branchId);
   const [semesterId, setSemesterId] = useState(initialFilters.semesterId);
   const [categoryId, setCategoryId] = useState(initialFilters.categoryId);
@@ -115,6 +119,7 @@ export function ResourceLibraryBrowser({
     let count = 0;
     if (q.trim()) count += 1;
     if (collegeId) count += 1;
+    if (universityId) count += 1;
     if (branchId) count += 1;
     if (semesterId) count += 1;
     if (categoryId) count += 1;
@@ -126,6 +131,7 @@ export function ResourceLibraryBrowser({
   }, [
     q,
     collegeId,
+    universityId,
     branchId,
     semesterId,
     categoryId,
@@ -146,6 +152,7 @@ export function ResourceLibraryBrowser({
       if (targetScope === 'all') params.set('scope', 'all');
       if (filters.q.trim()) params.set('q', filters.q.trim());
       if (filters.collegeId) params.set('collegeId', filters.collegeId);
+      if (filters.universityId) params.set('universityId', filters.universityId);
       if (filters.branchId) params.set('branchId', filters.branchId);
       if (filters.semesterId) params.set('semesterId', filters.semesterId);
       if (filters.categoryId) params.set('categoryId', filters.categoryId);
@@ -184,6 +191,7 @@ export function ResourceLibraryBrowser({
       const next: ResourceLibraryFilters = {
         q,
         collegeId,
+        universityId,
         branchId,
         semesterId,
         categoryId,
@@ -274,6 +282,7 @@ export function ResourceLibraryBrowser({
     [
       q,
       collegeId,
+      universityId,
       branchId,
       semesterId,
       categoryId,
@@ -317,6 +326,7 @@ export function ResourceLibraryBrowser({
     const empty: ResourceLibraryFilters = {
       q: '',
       collegeId: defaultCollegeId,
+      universityId: '',
       branchId: '',
       semesterId: '',
       categoryId: '',
@@ -328,6 +338,7 @@ export function ResourceLibraryBrowser({
     };
     setQ('');
     setCollegeId(defaultCollegeId);
+    setUniversityId('');
     setBranchId('');
     setSemesterId('');
     setCategoryId('');
@@ -345,9 +356,10 @@ export function ResourceLibraryBrowser({
       nextScope === 'college' ? studentContext?.collegeId || '' : '';
     setScope(nextScope);
     setCollegeId(nextCollegeId);
+    setUniversityId('');
     setBranchId('');
     void fetchFiltered(
-      { collegeId: nextCollegeId, branchId: '' },
+      { collegeId: nextCollegeId, universityId: '', branchId: '' },
       { nextScope },
     );
   };
@@ -443,7 +455,7 @@ export function ResourceLibraryBrowser({
                 type="search"
                 value={q}
                 onChange={(e) => setQ(e.target.value)}
-                placeholder="Search by title, subject, category, or #tag..."
+                placeholder="Search by title, subject, branch, semester, university, type, or #tag..."
                 aria-label="Search approved study resources"
                 className="liquid-input h-11 w-full pr-4 pl-10 text-sm"
               />
@@ -513,6 +525,30 @@ export function ResourceLibraryBrowser({
                 )}
               </div>
             </div>
+
+            {scope === 'all' && universities.length > 0 && (
+              <div>
+                <label className="mb-1 block font-mono text-[10px] uppercase text-[var(--text-muted)]">
+                  University
+                </label>
+                <select
+                  value={universityId}
+                  onChange={(e) => {
+                    const val = e.target.value;
+                    setUniversityId(val);
+                    void fetchFiltered({ universityId: val });
+                  }}
+                  className={controlClass}
+                >
+                  <option value="">All Universities</option>
+                  {universities.map((u) => (
+                    <option key={u.id} value={u.id}>
+                      {u.shortName ? `${u.shortName} — ${u.name}` : u.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
 
             <div>
               <label className="mb-1 block font-mono text-[10px] uppercase text-[var(--text-muted)]">

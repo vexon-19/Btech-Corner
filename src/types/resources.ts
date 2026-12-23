@@ -82,6 +82,7 @@ export interface ResourceReportItem {
 export interface ResourceLibraryFilters {
   q: string;
   collegeId: string;
+  universityId?: string;
   branchId: string;
   semesterId: string;
   subject: string;

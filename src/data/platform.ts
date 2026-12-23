@@ -50,10 +50,13 @@ interface DbPublicPlatformStatsRow {
 
 export async function getApprovedResources(
   ctx: AuthenticatedContext | null,
+  limit = 3,
 ): Promise<ApprovedResourceSummary[]> {
   if (!ctx || !isSupabaseConfigured()) {
     return [];
   }
+
+  const safeLimit = Math.max(1, Math.min(limit, 12));
 
   // Authenticated-only RPC returning strictly approved resources without exposing private profile tables
   const rpcRes = await supabaseRestRequest<DbPublicApprovedResourceRpcRow[]>(
@@ -62,7 +65,7 @@ export async function getApprovedResources(
       method: 'POST',
       accessToken: ctx.accessToken,
       expectedErrorCodes: ['PGRST202', '42883'],
-      body: { p_limit: 6 },
+      body: { p_limit: safeLimit },
     },
   );
 
@@ -110,13 +113,13 @@ export async function getApprovedResources(
 
   // Fallback when RPC migration has not been applied yet: strict authenticated RLS query on approved rows only
   let directRes = await supabaseRestRequest<DbPublicResourceRow[]>(
-    '/resources?status=eq.approved&order=created_at.desc&limit=6&select=id,title,description,subject_name,uploader_id,allow_download,show_identity,download_count,helpful_count,created_at,resource_categories(name),colleges(short_name),branches(name),semesters(number)',
+    `/resources?status=eq.approved&order=created_at.desc&limit=${safeLimit}&select=id,title,description,subject_name,uploader_id,allow_download,show_identity,download_count,helpful_count,created_at,resource_categories(name),colleges(short_name),branches(name),semesters(number)`,
     { accessToken: ctx.accessToken, expectedErrorCodes: ['42703', 'PGRST204'] },
   );
 
   if (directRes.error && (directRes.code === '42703' || directRes.code === 'PGRST204')) {
     directRes = await supabaseRestRequest<DbPublicResourceRow[]>(
-      '/resources?status=eq.approved&order=created_at.desc&limit=6&select=id,title,description,subject_name,uploader_id,download_count,helpful_count,created_at,resource_categories(name),colleges(short_name),branches(name),semesters(number)',
+      `/resources?status=eq.approved&order=created_at.desc&limit=${safeLimit}&select=id,title,description,subject_name,uploader_id,download_count,helpful_count,created_at,resource_categories(name),colleges(short_name),branches(name),semesters(number)`,
       { accessToken: ctx.accessToken },
     );
   }

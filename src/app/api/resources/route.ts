@@ -48,6 +48,7 @@ export async function GET(request: Request) {
   const result = await queryLibraryResourcesPaginated(ctx, {
     q: searchParams.get('q') ?? '',
     collegeId: searchParams.get('collegeId') ?? '',
+    universityId: searchParams.get('universityId') ?? '',
     branchId: searchParams.get('branchId') ?? '',
     semesterId: searchParams.get('semesterId') ?? '',
     subject: searchParams.get('subject') ?? '',

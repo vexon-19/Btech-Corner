@@ -3,7 +3,7 @@ import { ContextualGuestAccess } from '@/components/auth/ContextualGuestAccess';
 import { getAcademicCatalog } from '@/lib/academics';
 import { getResourceCategories, queryLibraryResourcesPaginated } from '@/lib/resources';
 import { getAuthenticatedContext } from '@/lib/supabase/session';
-import { isUnverifiedCollegeSentinel } from '@/lib/universities';
+import { getUniversitiesList, isUnverifiedCollegeSentinel } from '@/lib/universities';
 import { ResourceLibraryBrowser } from '@/features/resources/ResourceLibraryBrowser';
 import type { ResourceLibraryFilters, ResourceSortOption, UploadDateWindow } from '@/types/resources';
 
@@ -23,6 +23,7 @@ interface ResourcesPageProps {
     category?: string;
     categoryId?: string;
     collegeId?: string;
+    universityId?: string;
     branchId?: string;
     semesterId?: string;
     academicYear?: string;
@@ -48,9 +49,10 @@ export default async function ResourcesPage({ searchParams }: ResourcesPageProps
     return <ContextualGuestAccess variant="resources" nextPath={nextPath} />;
   }
 
-  const [categories, catalog] = await Promise.all([
+  const [categories, catalog, universitiesData] = await Promise.all([
     getResourceCategories(),
     getAcademicCatalog(),
+    getUniversitiesList(),
   ]);
 
   const matchedCat = categories.find((c) => c.slug === params.category);
@@ -87,6 +89,7 @@ export default async function ResourcesPage({ searchParams }: ResourcesPageProps
   const initialFilters: ResourceLibraryFilters = {
     q: params.q ?? '',
     collegeId: resolvedCollegeId,
+    universityId: initialScope === 'all' ? (params.universityId ?? '') : '',
     branchId: params.branchId ?? '',
     semesterId: params.semesterId ?? '',
     subject: params.subject ?? '',
@@ -138,6 +141,7 @@ export default async function ResourcesPage({ searchParams }: ResourcesPageProps
           initialScope={initialScope}
           categories={categories}
           catalog={catalog}
+          universities={universitiesData.universities}
           studentContext={{
             collegeId: hasVerifiedOrMatchedCollege ? ctx.college.id : '',
             collegeName: studentDisplayCollege,

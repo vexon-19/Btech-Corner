@@ -247,6 +247,38 @@ export async function queryLibraryResourcesPaginated(
     parts.push(`college_id=eq.${encodeURIComponent(filters.collegeId)}`);
   }
 
+  // Filter by affiliating university via indexed colleges.university_id lookup
+  if (filters.universityId) {
+    const univCollegesRes = await supabaseRestRequest<{ id: string }[]>(
+      `/colleges?university_id=eq.${encodeURIComponent(filters.universityId)}&is_active=eq.true&select=id&limit=300`,
+      { accessToken: viewerCtx.accessToken, expectedErrorCodes: ['42703', 'PGRST204'] },
+    );
+    const univCollegeIds = (univCollegesRes.data ?? []).map((c) => c.id);
+    if (univCollegeIds.length === 0) {
+      return {
+        items: [],
+        totalCount: 0,
+        limit,
+        offset,
+        hasMore: false,
+        error: null,
+      };
+    }
+    if (filters.collegeId && !univCollegeIds.includes(filters.collegeId)) {
+      return {
+        items: [],
+        totalCount: 0,
+        limit,
+        offset,
+        hasMore: false,
+        error: null,
+      };
+    }
+    if (!filters.collegeId) {
+      parts.push(`college_id=in.(${univCollegeIds.join(',')})`);
+    }
+  }
+
   // Branch visibility enforcement:
   // - Non-staff students always see ONLY their own branch OR resources marked All Branches (is_college_wide = true).
   // - If a student selects a different branch filter, only All-Branches resources tagged with that branch match.
@@ -290,26 +322,72 @@ export async function queryLibraryResourcesPaginated(
     const cleanedQ = escapePostgrestFilterText(filters.q);
     if (cleanedQ) {
       const encoded = encodeURIComponent(`*${cleanedQ}*`);
+      const lowerQ = cleanedQ.toLowerCase();
       const orClauses = [
         `title.ilike.${encoded}`,
         `description.ilike.${encoded}`,
         `subject_name.ilike.${encoded}`,
+        `unit_label.ilike.${encoded}`,
         `resource_type.ilike.${encoded}`,
       ];
 
-      // Support exact/lowercase tag containment matching
-      const tagToken = cleanedQ.toLowerCase().replace(/[^a-z0-9 _-]/g, '').trim();
+      // Support exact/lowercase tag/keyword containment matching
+      const tagToken = lowerQ.replace(/[^a-z0-9 _-]/g, '').trim();
       if (tagToken.length >= 2) {
         orClauses.push(`tags.cs.${encodeURIComponent(`{"${tagToken}"}`)}`);
       }
 
-      // Support searching by category label (e.g. "Notes", "PYQs", "Practical Manuals")
-      const cats = await getResourceCategories();
+      // Match semester phrases like "sem 1", "semester 3", "sem-2"
+      const semMatch = lowerQ.match(/\bsem(?:ester)?\s*[-:]?\s*(\d{1,2})\b/);
+      if (semMatch) {
+        const semNum = Number.parseInt(semMatch[1], 10);
+        if (semNum >= 1 && semNum <= 8) {
+          orClauses.push(`semester_id.eq.${semNum}`);
+        }
+      }
+
+      // Parallel lookups for category, branch, and university/college names matching `q`
+      const [cats, matchedBranchesRes, matchedUnivsRes, matchedCollegesRes] = await Promise.all([
+        getResourceCategories(),
+        supabaseRestRequest<{ id: string }[]>(
+          `/branches?is_active=eq.true&or=(name.ilike.${encoded},short_name.ilike.${encoded},code.ilike.${encoded})&select=id&limit=200`,
+          { accessToken: viewerCtx.accessToken, expectedErrorCodes: ['42703', 'PGRST204'] },
+        ),
+        supabaseRestRequest<{ id: string }[]>(
+          `/universities?is_active=eq.true&or=(name.ilike.${encoded},short_name.ilike.${encoded})&select=id&limit=50`,
+          { accessToken: viewerCtx.accessToken, expectedErrorCodes: ['42P01', 'PGRST205'] },
+        ),
+        supabaseRestRequest<{ id: string }[]>(
+          `/colleges?is_active=eq.true&or=(name.ilike.${encoded},short_name.ilike.${encoded},code.ilike.${encoded})&select=id&limit=100`,
+          { accessToken: viewerCtx.accessToken, expectedErrorCodes: ['42703', 'PGRST204'] },
+        ),
+      ]);
+
       const matchedCatIds = cats
-        .filter((c) => c.name.toLowerCase().includes(cleanedQ.toLowerCase()))
+        .filter((c) => c.name.toLowerCase().includes(lowerQ))
         .map((c) => c.id);
       if (matchedCatIds.length > 0) {
         orClauses.push(`category_id.in.(${matchedCatIds.join(',')})`);
+      }
+
+      const branchIds = (matchedBranchesRes.data ?? []).map((b) => b.id);
+      if (branchIds.length > 0) {
+        orClauses.push(`branch_id.in.(${branchIds.join(',')})`);
+      }
+
+      const collegeIdSet = new Set<string>((matchedCollegesRes.data ?? []).map((c) => c.id));
+      const matchedUnivIds = (matchedUnivsRes.data ?? []).map((u) => u.id);
+      if (matchedUnivIds.length > 0) {
+        const univColsRes = await supabaseRestRequest<{ id: string }[]>(
+          `/colleges?is_active=eq.true&university_id=in.(${matchedUnivIds.join(',')})&select=id&limit=300`,
+          { accessToken: viewerCtx.accessToken, expectedErrorCodes: ['42703', 'PGRST204'] },
+        );
+        for (const c of univColsRes.data ?? []) {
+          collegeIdSet.add(c.id);
+        }
+      }
+      if (collegeIdSet.size > 0) {
+        orClauses.push(`college_id.in.(${Array.from(collegeIdSet).join(',')})`);
       }
 
       parts.push(`or=(${orClauses.join(',')})`);
