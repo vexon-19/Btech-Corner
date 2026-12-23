@@ -16,6 +16,7 @@ import {
   User,
 } from 'lucide-react';
 import { notifyAuthSessionUpdated } from '@/lib/auth-events';
+import { CompactThemeModeSwitch } from '@/components/theme/CompactThemeModeSwitch';
 import { UserAvatar } from '@/components/ui/UserAvatar';
 import { IdentityBadge } from '@/components/ui/IdentityBadge';
 import { cn } from '@/lib/utils';
@@ -239,6 +240,14 @@ export function ProfileAvatarMenu({
                   </Link>
                 );
               })}
+            </div>
+
+            {/* Compact Theme Switcher for mobile viewports */}
+            <div className="border-t border-[var(--glass-stroke)] p-2 xl:hidden">
+              <p className="mb-1.5 px-1 font-mono text-[10px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
+                Theme
+              </p>
+              <CompactThemeModeSwitch />
             </div>
 
             {/* Logout */}

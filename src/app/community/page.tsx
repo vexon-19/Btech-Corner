@@ -49,24 +49,23 @@ export default async function CommunityPage() {
     ]);
 
     return (
-      <section className="relative min-h-[78vh] overflow-hidden border-b border-[var(--glass-stroke)] py-12 lg:py-16">
-        <div className="mx-auto max-w-[1380px] space-y-10 px-5 sm:px-8 lg:px-12">
-          <FadeUp immediate className="border-b border-[var(--glass-stroke)] pb-6">
-            <span className="inline-flex items-center gap-2 rounded-full border border-[var(--accent-border)] bg-[var(--accent-soft)] px-3.5 py-1 font-mono text-[11px] font-medium tracking-[0.16em] uppercase text-[var(--accent)]">
+      <section className="relative min-h-[78vh] overflow-x-clip border-b border-[var(--glass-stroke)] py-6 sm:py-12 lg:py-16">
+        <div className="mx-auto max-w-[1380px] space-y-5 px-4 sm:space-y-10 sm:px-8 lg:px-12">
+          <FadeUp immediate className="border-b border-[var(--glass-stroke)] pb-4 sm:pb-6">
+            <span className="inline-flex items-center gap-2 rounded-full border border-[var(--accent-border)] bg-[var(--accent-soft)] px-3 py-1 font-mono text-[10px] font-medium tracking-[0.14em] uppercase text-[var(--accent)] sm:px-3.5 sm:text-[11px] sm:tracking-[0.16em]">
               <MessageSquare className="h-3.5 w-3.5" aria-hidden="true" />
               <span>All-India Student Community</span>
             </span>
             <RevealText
               as="h1"
               immediate
-              className="mt-4 font-serif text-4xl font-medium tracking-tight text-[var(--text-primary)] sm:text-5xl"
+              className="mt-3 font-serif text-3xl font-medium tracking-tight text-[var(--text-primary)] sm:mt-4 sm:text-5xl"
             >
-              My College &amp; India Engineering Feeds
+              Community Feeds
             </RevealText>
-            <p className="mt-2.5 max-w-2xl text-sm leading-relaxed text-[var(--text-secondary)]">
-              Start on <strong>My College Feed</strong> ({ctx.college.shortName}) or switch to the
-              nationwide <strong>India Feed</strong> to discover projects, achievements, hackathons,
-              and discussions from campuses across India.
+            <p className="mt-1.5 max-w-2xl text-xs leading-relaxed text-[var(--text-secondary)] sm:mt-2.5 sm:text-sm">
+              Connect with {ctx.college.shortName} peers or switch to the nationwide{' '}
+              <strong>India Feed</strong>.
             </p>
           </FadeUp>
 

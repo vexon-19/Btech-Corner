@@ -13,6 +13,7 @@ import {
   Bug,
   Building2,
   Calendar,
+  ChevronDown,
   Crown,
   FileWarning,
   LayoutDashboard,
@@ -35,26 +36,56 @@ import { UserAvatar } from '@/components/ui/UserAvatar';
 import { cn } from '@/lib/utils';
 import type { AuthenticatedContext } from '@/types/auth';
 
-const ADMIN_NAV_ITEMS = [
-  { label: 'Overview', href: '/admin', icon: LayoutDashboard },
-  { label: 'Students', href: '/admin/students', icon: Users },
-  { label: 'Colleges', href: '/admin/colleges', icon: Building2 },
-  { label: 'College Reps', href: '/admin/representatives', icon: BadgeCheck },
-  { label: 'Verifications', href: '/admin/verifications', icon: ShieldCheck },
-  { label: 'Resources', href: '/admin/resources', icon: BookOpen },
-  { label: 'Community', href: '/admin/community', icon: MessageSquare },
-  { label: 'Teams & Projects', href: '/admin/teams', icon: Rocket },
-  { label: 'Events & Opps', href: '/admin/events', icon: Calendar },
-  { label: 'Reports Center', href: '/admin/reports', icon: FileWarning },
-  { label: 'Bug Reports', href: '/admin/bug-reports', icon: Bug },
-  { label: 'Security Center', href: '/admin/security', icon: ShieldAlert },
-  { label: 'Contributors', href: '/admin/contributors', icon: Award },
-  { label: 'Analytics', href: '/admin/analytics', icon: BarChart3 },
-  { label: 'Announcements', href: '/admin/announcements', icon: Megaphone },
-  { label: 'Audit Logs', href: '/admin/audit-logs', icon: ScrollText },
-  { label: 'SHREE AI', href: '/admin/shree', icon: Sparkles },
-  { label: 'Settings & Roles', href: '/admin/settings', icon: Settings },
-] as const;
+const ADMIN_NAV_GROUPS: {
+  id: string;
+  label: string;
+  items: { label: string; href: string; icon: React.ComponentType<{ className?: string }> }[];
+}[] = [
+  {
+    id: 'core',
+    label: 'Core',
+    items: [
+      { label: 'Overview', href: '/admin', icon: LayoutDashboard },
+      { label: 'Analytics', href: '/admin/analytics', icon: BarChart3 },
+      { label: 'Announcements', href: '/admin/announcements', icon: Megaphone },
+      { label: 'SHREE AI', href: '/admin/shree', icon: Sparkles },
+    ],
+  },
+  {
+    id: 'people',
+    label: 'People & Campuses',
+    items: [
+      { label: 'Students', href: '/admin/students', icon: Users },
+      { label: 'Colleges', href: '/admin/colleges', icon: Building2 },
+      { label: 'College Reps', href: '/admin/representatives', icon: BadgeCheck },
+      { label: 'Verifications', href: '/admin/verifications', icon: ShieldCheck },
+      { label: 'Contributors', href: '/admin/contributors', icon: Award },
+    ],
+  },
+  {
+    id: 'moderation',
+    label: 'Content & Moderation',
+    items: [
+      { label: 'Resources', href: '/admin/resources', icon: BookOpen },
+      { label: 'Community', href: '/admin/community', icon: MessageSquare },
+      { label: 'Teams & Projects', href: '/admin/teams', icon: Rocket },
+      { label: 'Events & Opps', href: '/admin/events', icon: Calendar },
+      { label: 'Reports Center', href: '/admin/reports', icon: FileWarning },
+      { label: 'Bug Reports', href: '/admin/bug-reports', icon: Bug },
+    ],
+  },
+  {
+    id: 'system',
+    label: 'Security & System',
+    items: [
+      { label: 'Security Center', href: '/admin/security', icon: ShieldAlert },
+      { label: 'Audit Logs', href: '/admin/audit-logs', icon: ScrollText },
+      { label: 'Settings & Roles', href: '/admin/settings', icon: Settings },
+    ],
+  },
+];
+
+const ADMIN_NAV_ITEMS = ADMIN_NAV_GROUPS.flatMap((g) => g.items);
 
 export function AdminShell({
   context,
@@ -95,6 +126,73 @@ export function AdminShell({
       router.refresh();
     }
   };
+
+  const mobileGroupedNav = (
+    <>
+      <div className="flex items-center gap-3 border-b border-[var(--glass-stroke)] pb-3.5">
+        <UserAvatar
+          name={context.profile.fullName}
+          avatarUrl={context.profile.avatarUrl}
+          size="md"
+        />
+        <div className="min-w-0">
+          <p className="truncate text-sm font-semibold text-[var(--text-primary)]">
+            {context.profile.fullName}
+          </p>
+          <p className="font-mono text-[10px] tracking-[0.12em] uppercase text-[var(--accent)]">
+            {isSuperAdmin ? 'Super Admin' : 'Administrator'}
+          </p>
+        </div>
+      </div>
+
+      <nav aria-label="Admin Control Sections" className="mt-3 space-y-2">
+        {ADMIN_NAV_GROUPS.map((group) => {
+          const containsActive = group.items.some((item) =>
+            item.href === '/admin' ? pathname === '/admin' : pathname.startsWith(item.href),
+          );
+          return (
+            <details
+              key={group.id}
+              open={containsActive || group.id === 'core'}
+              className="group overflow-hidden rounded-xl border border-[var(--glass-stroke)] bg-[var(--glass-surface-subtle)]"
+            >
+              <summary className="flex cursor-pointer list-none items-center justify-between px-3 py-2.5 text-[11px] font-semibold uppercase tracking-[0.12em] text-[var(--text-secondary)]">
+                <span>{group.label}</span>
+                <ChevronDown
+                  className="h-3.5 w-3.5 text-[var(--text-muted)] transition-transform group-open:rotate-180"
+                  aria-hidden="true"
+                />
+              </summary>
+              <div className="space-y-0.5 px-1.5 pb-2">
+                {group.items.map((item) => {
+                  const Icon = item.icon;
+                  const active =
+                    item.href === '/admin' ? pathname === '/admin' : pathname.startsWith(item.href);
+                  return (
+                    <Link
+                      key={item.href}
+                      href={item.href}
+                      onClick={() => setMobileMenuOpen(false)}
+                      aria-current={active ? 'page' : undefined}
+                      className={cn(
+                        'flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-xs font-medium transition-colors',
+                        active
+                          ? 'bg-[var(--accent-soft)] text-[var(--accent)]'
+                          : 'text-[var(--text-secondary)] hover:bg-[var(--glass-surface-strong)] hover:text-[var(--text-primary)]',
+                      )}
+                    >
+                      <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
+                      <span className="truncate">{item.label}</span>
+                    </Link>
+                  );
+                })}
+              </div>
+            </details>
+          );
+        })}
+      </nav>
+    </>
+  );
 
   const navContent = (
     <>
@@ -243,7 +341,7 @@ export function AdminShell({
                   <X className="h-4 w-4" />
                 </button>
               </div>
-              {navContent}
+              {mobileGroupedNav}
             </motion.aside>
           </>
         )}

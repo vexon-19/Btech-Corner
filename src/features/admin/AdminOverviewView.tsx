@@ -172,17 +172,16 @@ export function AdminOverviewView({
   return (
     <div className="space-y-6">
       {/* Header + Date Filter Controls */}
-      <div className="liquid-card flex flex-col justify-between gap-4 p-6 sm:flex-row sm:items-end sm:p-8">
+      <div className="liquid-card flex flex-col justify-between gap-3 p-4 sm:flex-row sm:items-end sm:gap-4 sm:p-8">
         <div>
-          <p className="font-mono text-[11px] tracking-[0.18em] uppercase text-[var(--accent)]">
+          <p className="font-mono text-[10px] tracking-[0.18em] uppercase text-[var(--accent)] sm:text-[11px]">
             Live Platform Telemetry
           </p>
-          <h1 className="mt-1.5 font-serif text-3xl font-medium text-[var(--text-primary)] sm:text-4xl">
+          <h1 className="mt-1 font-serif text-2xl font-medium text-[var(--text-primary)] sm:mt-1.5 sm:text-4xl">
             Welcome, {adminName.split(' ')[0]}.
           </h1>
-          <p className="mt-1.5 max-w-2xl text-xs leading-relaxed text-[var(--text-secondary)] sm:text-sm">
-            Every metric reflects verified Supabase PostgreSQL records across accounts, academic
-            uploads, moderation queues, downloads, and branch discussions.
+          <p className="mt-1 max-w-2xl text-xs leading-relaxed text-[var(--text-secondary)] sm:mt-1.5 sm:text-sm">
+            Verified Supabase PostgreSQL records across accounts, uploads, moderation, and discussions.
           </p>
         </div>
 
@@ -242,11 +241,11 @@ export function AdminOverviewView({
         </div>
       )}
 
-      {/* KPI Cards */}
+      {/* KPI Cards — 2-column compact grid on mobile */}
       <StaggerContainer
         immediate
         staggerDelay={0.03}
-        className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4"
+        className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-3 xl:grid-cols-4"
       >
         {kpis.map((item) => {
           const Icon = item.icon;
@@ -254,7 +253,7 @@ export function AdminOverviewView({
             <StaggerItem key={item.label}>
               <Link
                 href={item.href}
-                className="liquid-card liquid-card-hover group flex h-full flex-col justify-between p-5"
+                className="liquid-card liquid-card-hover group flex h-full flex-col justify-between p-3.5 sm:p-5"
               >
                 <div className="flex items-start justify-between gap-2">
                   <span className="font-mono text-[10px] font-medium tracking-[0.14em] uppercase text-[var(--text-muted)]">

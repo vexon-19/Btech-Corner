@@ -183,10 +183,10 @@ export function TeamsHubClient({
                 <Rocket className="h-3 w-3" aria-hidden="true" />
                 <span>Cross-College Engineering Hub</span>
               </span>
-              <h1 className="font-serif text-3xl font-medium tracking-tight text-[var(--text-primary)] sm:text-4xl">
-                Teams &amp; Projects Workspace
+              <h1 className="font-serif text-2xl font-medium tracking-tight text-[var(--text-primary)] sm:text-4xl">
+                Teams &amp; Projects
               </h1>
-              <p className="max-w-2xl text-sm text-[var(--text-secondary)]">
+              <p className="hidden max-w-2xl text-sm text-[var(--text-secondary)] sm:block">
                 Build single-campus or cross-college engineering teams across India, manage sprint tasks and shared files, invite peers by handle or invite code, and showcase standout student projects.
               </p>
             </div>
@@ -201,11 +201,79 @@ export function TeamsHubClient({
             </div>
           </div>
 
-          {/* 4 Main Sections Switcher */}
+          {/* Mobile Simplified Actions: 1 prominent Explore Teams, secondary Create Team, compact My Teams / Post */}
+          <div className="space-y-2.5 sm:hidden" role="tablist" aria-label="Teams and Projects Actions">
+            <div className="flex gap-2">
+              <button
+                type="button"
+                role="tab"
+                aria-selected={section === 'explore'}
+                onClick={() => switchSection('explore')}
+                className={cn(
+                  'inline-flex h-11 flex-[1.3] items-center justify-center gap-1.5 rounded-full px-4 text-xs font-semibold transition',
+                  section === 'explore'
+                    ? 'bg-[var(--accent)] text-[var(--accent-foreground)] shadow-sm'
+                    : 'border border-[var(--accent-border)] bg-[var(--accent-soft)] text-[var(--accent)]',
+                )}
+              >
+                <Compass className="h-4 w-4 shrink-0" aria-hidden="true" />
+                <span>Explore Teams</span>
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={section === 'create'}
+                onClick={() => switchSection('create')}
+                className={cn(
+                  'inline-flex h-11 flex-1 items-center justify-center gap-1.5 rounded-full border px-3 text-xs font-semibold transition',
+                  section === 'create'
+                    ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent)]'
+                    : 'border-[var(--glass-stroke)] bg-[var(--glass-surface-strong)] text-[var(--text-primary)]',
+                )}
+              >
+                <PlusCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
+                <span>Create Team</span>
+              </button>
+            </div>
+            <div className="grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                role="tab"
+                aria-selected={section === 'my-teams'}
+                onClick={() => switchSection('my-teams')}
+                className={cn(
+                  'inline-flex h-9 items-center justify-center gap-1.5 rounded-xl border px-3 text-xs font-medium transition',
+                  section === 'my-teams'
+                    ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent)]'
+                    : 'border-[var(--glass-stroke)] bg-[var(--glass-surface-subtle)] text-[var(--text-secondary)]',
+                )}
+              >
+                <FolderGit2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                <span>My Teams ({bundle.myTeams.length})</span>
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={section === 'post'}
+                onClick={() => switchSection('post')}
+                className={cn(
+                  'inline-flex h-9 items-center justify-center gap-1.5 rounded-xl border px-3 text-xs font-medium transition',
+                  section === 'post'
+                    ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent)]'
+                    : 'border-[var(--glass-stroke)] bg-[var(--glass-surface-subtle)] text-[var(--text-secondary)]',
+                )}
+              >
+                <Upload className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                <span>Post Project</span>
+              </button>
+            </div>
+          </div>
+
+          {/* Desktop 4 Main Sections Switcher (unchanged) */}
           <div
             role="tablist"
             aria-label="Teams and Projects Sections"
-            className="grid grid-cols-1 gap-2.5 min-[360px]:grid-cols-2 sm:gap-3 lg:grid-cols-4"
+            className="hidden gap-3 sm:grid sm:grid-cols-2 lg:grid-cols-4"
           >
             {mainSections.map((item) => {
               const Icon = item.icon;

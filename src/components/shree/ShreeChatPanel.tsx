@@ -227,6 +227,7 @@ export function ShreeChatPanel({
   const [historyLoading, setHistoryLoading] = useState(false);
   const [historyError, setHistoryError] = useState<string | null>(null);
   const [conversations, setConversations] = useState<ShreeConversationSummary[]>([]);
+  const [showAllPrompts, setShowAllPrompts] = useState(false);
 
   const abortRef = useRef<AbortController | null>(null);
   const scrollEndRef = useRef<HTMLDivElement>(null);
@@ -775,20 +776,36 @@ export function ShreeChatPanel({
                 </div>
               )}
 
-              {/* Suggested Prompts — solid opaque 2-column Grid */}
-              <div className="mt-5 grid w-full max-w-lg grid-cols-1 gap-2 sm:grid-cols-2">
-                {activeSuggestedPrompts.map((prompt) => (
+              {/* Suggested Prompts — show max 3 initially with More Suggestions toggle */}
+              <div className="mt-4 w-full max-w-lg space-y-2">
+                <div className="grid w-full grid-cols-1 gap-2 sm:grid-cols-2">
+                  {(showAllPrompts
+                    ? activeSuggestedPrompts
+                    : activeSuggestedPrompts.slice(0, 3)
+                  ).map((prompt) => (
+                    <button
+                      key={prompt}
+                      type="button"
+                      disabled={!config.enabled || !config.isAuthenticated}
+                      onClick={() => void sendMessage(prompt)}
+                      className="flex min-h-[42px] w-full items-center justify-start gap-2 rounded-xl border border-[var(--shree-chip-border)] bg-[var(--shree-chip-bg)] px-3 py-2 text-left text-xs font-medium leading-snug text-[var(--shree-text-primary)] shadow-2xs transition-colors hover:border-[var(--shree-send-bg)] hover:bg-[var(--shree-chip-hover)] hover:text-[var(--shree-accent-text)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--shree-send-bg)] disabled:cursor-not-allowed disabled:opacity-50 motion-reduce:transition-none"
+                    >
+                      <Sparkles className="h-3.5 w-3.5 shrink-0 text-[var(--shree-send-bg)]" aria-hidden="true" />
+                      <span className="line-clamp-2">{prompt}</span>
+                    </button>
+                  ))}
+                </div>
+                {activeSuggestedPrompts.length > 3 && (
                   <button
-                    key={prompt}
                     type="button"
-                    disabled={!config.enabled || !config.isAuthenticated}
-                    onClick={() => void sendMessage(prompt)}
-                    className="flex min-h-[44px] w-full items-center justify-start gap-2 rounded-xl border border-[var(--shree-chip-border)] bg-[var(--shree-chip-bg)] px-3 py-2 text-left text-xs font-medium leading-snug text-[var(--shree-text-primary)] shadow-2xs transition-colors hover:border-[var(--shree-send-bg)] hover:bg-[var(--shree-chip-hover)] hover:text-[var(--shree-accent-text)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--shree-send-bg)] disabled:cursor-not-allowed disabled:opacity-50 motion-reduce:transition-none"
+                    onClick={() => setShowAllPrompts((v) => !v)}
+                    className="inline-flex h-8 items-center justify-center rounded-full border border-[var(--shree-control-border)] bg-[var(--shree-control-bg)] px-3.5 text-[11px] font-semibold text-[var(--shree-accent-text)] hover:border-[var(--shree-send-bg)]"
                   >
-                    <Sparkles className="h-3.5 w-3.5 shrink-0 text-[var(--shree-send-bg)]" aria-hidden="true" />
-                    <span className="line-clamp-2">{prompt}</span>
+                    {showAllPrompts
+                      ? 'Show Less'
+                      : `More Suggestions (${activeSuggestedPrompts.length - 3})`}
                   </button>
-                ))}
+                )}
               </div>
             </div>
 

@@ -9,6 +9,7 @@ import { getAvailableBackgroundVideos } from '@/lib/background-assets';
 import { AnimatedBackground } from '@/components/layout/AnimatedBackground';
 import { SiteHeader } from '@/components/layout/SiteHeader';
 import { SiteFooter } from '@/components/layout/SiteFooter';
+import { MobileBottomNav } from '@/components/layout/MobileBottomNav';
 import { ShreeGlobalMount } from '@/components/shree/ShreeGlobalMount';
 
 const dmSans = DM_Sans({
@@ -105,11 +106,12 @@ export default function RootLayout({
             <AnimatedBackground videoSources={backgroundVideos} />
             <div className="relative flex min-h-screen flex-col">
               <SiteHeader />
-              <main id="main-content" className="flex-1">
+              <main id="main-content" className="flex-1 pb-[calc(4.5rem+env(safe-area-inset-bottom))] xl:pb-0">
                 {children}
               </main>
               <SiteFooter />
             </div>
+            <MobileBottomNav />
             <ShreeGlobalMount />
           </MotionRoot>
         </ThemeProvider>
