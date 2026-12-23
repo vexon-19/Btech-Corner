@@ -4,7 +4,7 @@ import { SITE_CONFIG } from '@/config/site';
 import { sanitizeInternalRedirectPath } from '@/lib/safe-redirect';
 import { isSupabaseConfigured } from '@/lib/supabase/config';
 import { getEnabledOAuthProviders } from '@/lib/supabase/oauth';
-import { getAuthSessionState, getRoleRedirectPath } from '@/lib/supabase/session';
+import { getAuthSessionState } from '@/lib/supabase/session';
 import { LoginForm } from '@/features/auth/LoginForm';
 
 export const dynamic = 'force-dynamic';
@@ -38,7 +38,7 @@ export default async function LoginPage({ searchParams }: LoginPageProps) {
     redirect(safeNext ? `/onboarding?next=${encodeURIComponent(safeNext)}` : '/onboarding');
   }
   if (sessionState.status === 'ready') {
-    redirect(safeNext || getRoleRedirectPath(sessionState.context.profile.role));
+    redirect(safeNext || '/');
   }
 
   const supabaseConfigured = isSupabaseConfigured();

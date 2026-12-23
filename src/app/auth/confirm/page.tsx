@@ -47,7 +47,7 @@ function AuthConfirmContent() {
           setStatus('success');
           setMessage('Email verified! Redirecting to your workspace...');
           setTimeout(() => {
-            router.push(json.redirectTo || '/dashboard');
+            router.push(json.redirectTo || '/');
             router.refresh();
           }, 700);
         } catch {

@@ -5,7 +5,6 @@ import { resolveSuspensionExpiryIfNeeded } from '@/lib/security-monitor';
 import { isSupabaseAdminConfigured, isSupabaseConfigured } from '@/lib/supabase/config';
 import {
   AUTH_NO_STORE_HEADERS,
-  getRoleRedirectPath,
   setSessionCookies,
   shouldUseSecureCookie,
 } from '@/lib/supabase/cookies';
@@ -120,7 +119,7 @@ export async function POST(request: Request) {
       ? '/reset-password'
       : !profile
         ? '/onboarding'
-        : sanitizeInternalRedirectPath(body.next, getRoleRedirectPath(profile.role));
+        : sanitizeInternalRedirectPath(body.next, '/');
 
   const response = NextResponse.json(
     {

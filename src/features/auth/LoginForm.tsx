@@ -101,7 +101,7 @@ export function LoginForm({
       }
 
       const safeNext = sanitizeInternalRedirectPath(nextPath, '');
-      const target = safeNext || payload.redirectTo || '/dashboard';
+      const target = safeNext || payload.redirectTo || '/';
 
       notifyAuthSessionUpdated();
       router.push(target);

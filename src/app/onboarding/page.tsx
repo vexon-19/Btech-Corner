@@ -3,7 +3,7 @@ import { redirect } from 'next/navigation';
 import { getAcademicCatalog } from '@/lib/academics';
 import { sanitizeInternalRedirectPath } from '@/lib/safe-redirect';
 import { getUniversitiesList } from '@/lib/universities';
-import { getAuthSessionState, getRoleRedirectPath } from '@/lib/supabase/session';
+import { getAuthSessionState } from '@/lib/supabase/session';
 import { OnboardingForm } from '@/features/auth/OnboardingForm';
 
 export const dynamic = 'force-dynamic';
@@ -29,7 +29,7 @@ export default async function OnboardingPage({
   }
 
   if (state.status === 'ready') {
-    redirect(safeNext || getRoleRedirectPath(state.context.profile.role));
+    redirect(safeNext || '/');
   }
 
   const [catalog, universitiesData] = await Promise.all([

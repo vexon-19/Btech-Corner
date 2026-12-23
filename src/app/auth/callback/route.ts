@@ -11,7 +11,6 @@ import {
 import {
   AUTH_NO_STORE_HEADERS,
   clearSessionCookies,
-  getRoleRedirectPath,
   normalizeSsrCookieOptions,
   setSessionCookies,
   shouldUseSecureCookie,
@@ -174,7 +173,7 @@ export async function GET(request: Request) {
     });
   }
 
-  const destination = safeNext || getRoleRedirectPath(profile.role);
+  const destination = safeNext || '/';
 
   const res = NextResponse.redirect(new URL(destination, origin));
   attachAuthCookies(res);

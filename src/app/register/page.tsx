@@ -6,7 +6,7 @@ import { getAcademicCatalog } from '@/lib/academics';
 import { getUniversitiesList } from '@/lib/universities';
 import { isSupabaseAdminConfigured, isSupabaseConfigured } from '@/lib/supabase/config';
 import { getEnabledOAuthProviders } from '@/lib/supabase/oauth';
-import { getAuthSessionState, getRoleRedirectPath } from '@/lib/supabase/session';
+import { getAuthSessionState } from '@/lib/supabase/session';
 import { RegisterForm } from '@/features/auth/RegisterForm';
 
 export const dynamic = 'force-dynamic';
@@ -38,7 +38,7 @@ export default async function RegisterPage({ searchParams }: RegisterPageProps) 
     redirect(safeNext ? `/onboarding?next=${encodeURIComponent(safeNext)}` : '/onboarding');
   }
   if (sessionState.status === 'ready') {
-    redirect(safeNext || getRoleRedirectPath(sessionState.context.profile.role));
+    redirect(safeNext || '/');
   }
 
   const [catalog, universitiesData, enabledProviders] = await Promise.all([

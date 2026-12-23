@@ -13,7 +13,6 @@ import {
 import { getSupabaseConfig, isSupabaseAdminConfigured } from '@/lib/supabase/config';
 import {
   AUTH_NO_STORE_HEADERS,
-  getRoleRedirectPath,
   normalizeSsrCookieOptions,
   setSessionCookies,
   shouldUseSecureCookie,
@@ -231,7 +230,7 @@ export async function POST(request: Request) {
     {
       success: true,
       role: profile.role,
-      redirectTo: getRoleRedirectPath(profile.role),
+      redirectTo: '/',
       preferences: {
         mode: prefRow?.theme_mode ?? 'light',
         accent: prefRow?.accent_color ?? 'blue',

@@ -37,12 +37,14 @@ export function sanitizeInternalRedirectPath(
     if (parsed.origin !== base) return fallback;
     const normalized = `${parsed.pathname}${parsed.search}${parsed.hash}`;
 
-    // Avoid looping back onto login/register routes
+    // Avoid looping back onto login/register/onboarding routes
     if (
       normalized === '/login' ||
       normalized.startsWith('/login?') ||
       normalized === '/register' ||
       normalized.startsWith('/register?') ||
+      normalized === '/onboarding' ||
+      normalized.startsWith('/onboarding?') ||
       normalized === '/admin/login' ||
       normalized.startsWith('/admin/login?')
     ) {
