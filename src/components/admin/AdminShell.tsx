@@ -263,7 +263,7 @@ export function AdminShell({
     <div className="relative min-h-[84vh] overflow-x-clip border-b border-[var(--glass-stroke)]">
       {/* Top Admin Status Strip */}
       <div className="relative border-b border-[var(--glass-stroke)] bg-[var(--glass-nav-bg)] backdrop-blur-[var(--glass-blur-nav)]">
-        <div className="mx-auto flex max-w-[1440px] flex-wrap items-center justify-between gap-2.5 px-3 py-3 sm:gap-3 sm:px-8 sm:py-3.5 lg:px-10">
+        <div className="mx-auto flex max-w-[1440px] flex-wrap items-center justify-between gap-2 px-4 py-2.5 sm:gap-3 sm:px-8 sm:py-3.5 lg:px-10">
           <div className="flex min-w-0 flex-wrap items-center gap-2 sm:gap-2.5">
             <span className="inline-flex max-w-full items-center gap-1.5 truncate rounded-full border border-[var(--accent-border)] bg-[var(--accent-soft)] px-3 py-1 font-mono text-[10px] font-semibold tracking-[0.12em] uppercase text-[var(--accent)] sm:tracking-[0.14em]">
               {isSuperAdmin ? (
@@ -350,7 +350,7 @@ export function AdminShell({
       </AnimatePresence>
 
       {/* Main Grid */}
-      <div className="mx-auto grid max-w-[1440px] grid-cols-1 gap-5 px-3 py-5 sm:gap-6 sm:px-8 sm:py-6 lg:grid-cols-12 lg:gap-8 lg:px-10 lg:py-8">
+      <div className="mx-auto grid max-w-[1440px] grid-cols-1 gap-4 px-4 py-4 sm:gap-6 sm:px-8 sm:py-6 lg:grid-cols-12 lg:gap-8 lg:px-10 lg:py-8">
         <aside className="hidden lg:col-span-3 lg:block xl:col-span-2">
           <div className="liquid-panel p-4 lg:sticky lg:top-24">{navContent}</div>
         </aside>

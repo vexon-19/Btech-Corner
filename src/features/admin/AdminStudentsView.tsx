@@ -466,8 +466,92 @@ export function AdminStudentsView({
         </div>
 
         {filtered.length > 0 ? (
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs">
+          <>
+            {/* Mobile Card List */}
+            <div className="divide-y divide-[var(--glass-stroke)] md:hidden">
+              {filtered.map((student) => (
+                <div key={student.id} className="space-y-3 p-4">
+                  <div className="flex items-start gap-3">
+                    <UserAvatar
+                      name={student.fullName}
+                      avatarUrl={student.avatarUrl}
+                      size="sm"
+                    />
+                    <div className="min-w-0 flex-1">
+                      <p className="inline-flex max-w-full items-center gap-1.5 text-sm font-semibold text-[var(--text-primary)]">
+                        <span className="truncate">{student.fullName}</span>
+                        <IdentityBadge
+                          isSuperAdmin={student.role === 'super_admin' && !student.isSuspended}
+                          isCollegeRep={Boolean(student.isCollegeRep && !student.isSuspended)}
+                          size="xs"
+                        />
+                      </p>
+                      <p className="truncate text-xs text-[var(--text-secondary)]">
+                        {student.branchName} · {student.semesterLabel}
+                      </p>
+                      {student.email && (
+                        <p className="truncate font-mono text-xs text-[var(--text-muted)]">
+                          {student.email}
+                        </p>
+                      )}
+                    </div>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2 text-xs">
+                    <span className="rounded-full bg-[var(--accent-soft)] px-2.5 py-0.5 font-mono text-[11px] font-semibold uppercase text-[var(--accent)]">
+                      {student.role.replace('_', ' ')}
+                    </span>
+                    <span className="text-[var(--text-secondary)]">
+                      {student.approvedCount}/{student.uploadedCount} files ·{' '}
+                      {student.discussionCount + student.replyCount} posts
+                    </span>
+                  </div>
+                  <div className="flex flex-wrap gap-2">
+                    <button
+                      type="button"
+                      onClick={() => void openDetail(student.id)}
+                      className="inline-flex h-9 items-center gap-1 rounded-full border border-[var(--glass-stroke)] bg-[var(--glass-surface-strong)] px-3.5 text-xs font-medium text-[var(--text-primary)]"
+                    >
+                      <Eye className="h-3.5 w-3.5" aria-hidden="true" />
+                      Inspect
+                    </button>
+                    {student.role !== 'super_admin' && student.id !== currentAdminId && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setConfirmTarget(student);
+                          setActionType(student.isSuspended ? 'restore' : 'suspend');
+                          setActionReason('');
+                          setDurationPreset('indefinite');
+                          setCustomUntil('');
+                        }}
+                        className={cn(
+                          'inline-flex h-9 items-center gap-1 rounded-full border px-3.5 text-xs font-medium',
+                          student.isSuspended
+                            ? 'border-emerald-500/35 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'
+                            : 'border-amber-500/35 bg-amber-500/10 text-amber-700 dark:text-amber-300',
+                        )}
+                      >
+                        {student.isSuspended ? 'Restore' : 'Suspend'}
+                      </button>
+                    )}
+                    {canDeleteAccount(student) && (
+                      <button
+                        type="button"
+                        onClick={() => void openDeleteModal(student)}
+                        className="inline-flex h-9 items-center gap-1 rounded-full border border-red-600/40 bg-red-600/12 px-3.5 text-xs font-semibold text-red-700 dark:text-red-300"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                        Delete
+                      </button>
+                    )}
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            {/* Desktop Table */}
+            <div className="hidden overflow-x-auto md:block">
+              <table className="w-full text-left text-xs">
               <thead>
                 <tr className="border-b border-[var(--glass-stroke)] bg-[var(--glass-surface-subtle)] font-mono text-[10px] uppercase text-[var(--text-muted)]">
                   <th className="px-5 py-3">Account</th>
@@ -604,8 +688,9 @@ export function AdminStudentsView({
                   </tr>
                 ))}
               </tbody>
-            </table>
-          </div>
+              </table>
+            </div>
+          </>
         ) : (
           <div className="p-10 text-center text-xs text-[var(--text-secondary)]">
             No matching student records found.

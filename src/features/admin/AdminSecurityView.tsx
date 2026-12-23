@@ -354,13 +354,38 @@ export function AdminSecurityView({
 
       {/* Security Events Feed */}
       {activeTab === 'events' ? (
-        <div className="liquid-panel overflow-x-auto">
+        <div className="liquid-panel overflow-hidden">
           {filteredEvents.length === 0 ? (
-            <div className="p-10 text-center text-xs text-[var(--text-secondary)]">
+            <div className="p-8 text-center text-sm text-[var(--text-secondary)]">
               No security events match your current filters.
             </div>
           ) : (
-            <table className="w-full min-w-[840px] border-collapse text-left text-xs">
+            <>
+              {/* Mobile Card List */}
+              <div className="divide-y divide-[var(--glass-stroke)] md:hidden">
+                {filteredEvents.map((ev) => (
+                  <div key={ev.id} className="space-y-2 p-4 text-xs">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <EventSeverityBadge severity={ev.severity} />
+                      <span className="font-mono text-[11px] text-[var(--text-muted)]">
+                        {formatTimestamp(ev.createdAt)}
+                      </span>
+                    </div>
+                    <p className="font-mono text-xs font-semibold text-[var(--text-primary)]">
+                      {ev.eventType}
+                    </p>
+                    <p className="text-sm text-[var(--text-primary)]">{ev.summary}</p>
+                    <p className="text-xs text-[var(--text-secondary)]">
+                      {ev.actorName || ev.actorEmail || 'Unauthenticated / System'}
+                      {ev.targetPath ? ` · ${ev.targetPath}` : ''}
+                    </p>
+                  </div>
+                ))}
+              </div>
+
+              {/* Desktop Table */}
+              <div className="hidden overflow-x-auto md:block">
+                <table className="w-full min-w-[840px] border-collapse text-left text-xs">
               <thead>
                 <tr className="border-b border-[var(--glass-stroke)] bg-[var(--glass-surface-subtle)] font-mono text-[10px] uppercase tracking-wider text-[var(--text-muted)]">
                   <th className="px-4 py-3">Timestamp</th>
@@ -426,18 +451,61 @@ export function AdminSecurityView({
                   );
                 })}
               </tbody>
-            </table>
+                </table>
+              </div>
+            </>
           )}
         </div>
       ) : (
         /* Resource Access & Download Logs */
-        <div className="liquid-panel overflow-x-auto">
+        <div className="liquid-panel overflow-hidden">
           {filteredAccessLogs.length === 0 ? (
-            <div className="p-10 text-center text-xs text-[var(--text-secondary)]">
+            <div className="p-8 text-center text-sm text-[var(--text-secondary)]">
               No resource download or preview access logs recorded yet.
             </div>
           ) : (
-            <table className="w-full min-w-[780px] border-collapse text-left text-xs">
+            <>
+              {/* Mobile Card List */}
+              <div className="divide-y divide-[var(--glass-stroke)] md:hidden">
+                {filteredAccessLogs.map((log) => (
+                  <div key={log.id} className="space-y-1.5 p-4 text-xs">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex items-center gap-1.5">
+                        <span
+                          className={cn(
+                            'rounded-full border px-2 py-0.5 font-mono text-[11px] font-semibold uppercase',
+                            log.outcome === 'denied'
+                              ? 'border-red-500/35 bg-red-500/12 text-red-700 dark:text-red-300'
+                              : 'border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300',
+                          )}
+                        >
+                          {log.outcome}
+                        </span>
+                        <span className="rounded-full border border-[var(--glass-stroke)] px-2 py-0.5 font-mono text-[11px] uppercase text-[var(--text-secondary)]">
+                          {log.accessMode}
+                        </span>
+                      </div>
+                      <span className="font-mono text-[11px] text-[var(--text-muted)]">
+                        {formatTimestamp(log.createdAt)}
+                      </span>
+                    </div>
+                    <Link
+                      href={`/resources/${encodeURIComponent(log.resourceId)}`}
+                      className="block text-sm font-semibold text-[var(--text-primary)] hover:text-[var(--accent)]"
+                    >
+                      {log.resourceTitle}
+                    </Link>
+                    <p className="text-xs text-[var(--text-secondary)]">
+                      {log.userName || 'Guest'}
+                      {log.reasonCode ? ` · ${log.reasonCode}` : ''}
+                    </p>
+                  </div>
+                ))}
+              </div>
+
+              {/* Desktop Table */}
+              <div className="hidden overflow-x-auto md:block">
+                <table className="w-full min-w-[780px] border-collapse text-left text-xs">
               <thead>
                 <tr className="border-b border-[var(--glass-stroke)] bg-[var(--glass-surface-subtle)] font-mono text-[10px] uppercase tracking-wider text-[var(--text-muted)]">
                   <th className="px-4 py-3">Timestamp</th>
@@ -495,7 +563,9 @@ export function AdminSecurityView({
                   </tr>
                 ))}
               </tbody>
-            </table>
+                </table>
+              </div>
+            </>
           )}
         </div>
       )}

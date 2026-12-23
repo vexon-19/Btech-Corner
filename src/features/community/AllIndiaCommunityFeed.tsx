@@ -396,14 +396,14 @@ export function AllIndiaCommunityFeed({
             )}
           </div>
 
-          <div className="no-scrollbar flex flex-nowrap gap-1.5 overflow-x-auto pb-0.5 sm:flex-wrap sm:overflow-visible sm:pb-0">
+          <div className="no-scrollbar flex flex-nowrap gap-2 overflow-x-auto pb-0.5 sm:flex-wrap sm:overflow-visible sm:pb-0">
             {POST_CATEGORIES.map((c) => (
               <button
                 key={c.id}
                 type="button"
                 onClick={() => handleCategorySwitch(c.id)}
                 className={cn(
-                  'shrink-0 whitespace-nowrap rounded-full border px-3 py-1.5 text-xs font-medium transition sm:py-1',
+                  'shrink-0 whitespace-nowrap rounded-full border px-3.5 py-2 text-xs font-semibold transition sm:px-3 sm:py-1 sm:font-medium',
                   category === c.id
                     ? 'border-[var(--accent-border)] bg-[var(--accent-soft)] text-[var(--accent)]'
                     : 'border-[var(--glass-stroke)] bg-[var(--glass-surface-subtle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]',

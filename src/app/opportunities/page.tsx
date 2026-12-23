@@ -27,19 +27,18 @@ export default async function OpportunitiesPage() {
   const data = await getApprovedOpportunities();
 
   return (
-    <section className="relative min-h-[82vh] overflow-hidden border-b border-[var(--glass-stroke)] py-12 lg:py-16">
-      <div className="mx-auto max-w-[1380px] space-y-8 px-5 sm:px-8 lg:px-12">
-        <div className="border-b border-[var(--glass-stroke)] pb-6">
-          <span className="inline-flex items-center gap-2 rounded-full border border-[var(--accent-border)] bg-[var(--accent-soft)] px-3.5 py-1 font-mono text-[11px] font-medium tracking-[0.16em] uppercase text-[var(--accent)]">
+    <section className="relative min-h-[82vh] overflow-hidden border-b border-[var(--glass-stroke)] py-6 sm:py-12 lg:py-16">
+      <div className="mx-auto max-w-[1380px] space-y-5 px-4 sm:space-y-8 sm:px-8 lg:px-12">
+        <div className="border-b border-[var(--glass-stroke)] pb-4 sm:pb-6">
+          <span className="inline-flex items-center gap-2 rounded-full border border-[var(--accent-border)] bg-[var(--accent-soft)] px-3 py-1 font-mono text-xs font-medium tracking-[0.1em] uppercase text-[var(--accent)] sm:px-3.5 sm:text-[11px] sm:tracking-[0.16em]">
             <Briefcase className="h-3.5 w-3.5" aria-hidden="true" />
             <span>Career &amp; Growth</span>
           </span>
-          <h1 className="mt-4 font-serif text-4xl font-medium tracking-tight text-[var(--text-primary)] sm:text-5xl">
-            Internships, Fellowships &amp; Opportunities
+          <h1 className="mt-2.5 font-serif text-[26px] leading-tight font-medium tracking-tight text-[var(--text-primary)] sm:mt-4 sm:text-5xl">
+            Internships &amp; Opportunities
           </h1>
-          <p className="mt-2.5 max-w-2xl text-sm leading-relaxed text-[var(--text-secondary)]">
-            Verified opportunities curated for B.Tech, B.E., Diploma, and M.Tech students across
-            India. Submissions are reviewed before publishing.
+          <p className="mt-2 max-w-2xl text-sm leading-relaxed text-[var(--text-secondary)] sm:mt-2.5">
+            Verified internships, fellowships, and programmes for engineering students across India.
           </p>
         </div>
 

@@ -290,10 +290,33 @@ select.liquid-input optgroup {
   color: var(--text-primary);
 }
 
-/* Prevent iOS Safari forced viewport zoom on focused controls below 640px */
+/* Mobile & Standalone PWA App-Like Layout System */
 @media (max-width: 639px) {
+  :root {
+    --glass-radius: 1.125rem;
+    --glass-radius-sm: 0.875rem;
+  }
+
+  html {
+    scroll-padding-top: calc(4.75rem + env(safe-area-inset-top));
+    scroll-padding-bottom: calc(5.5rem + env(safe-area-inset-bottom));
+  }
+
   .liquid-input {
     font-size: 16px;
+  }
+}
+
+@media (display-mode: standalone) {
+  html,
+  body {
+    overscroll-behavior-y: contain;
+    min-height: 100dvh;
+  }
+
+  body {
+    -webkit-user-select: text;
+    user-select: text;
   }
 }
 

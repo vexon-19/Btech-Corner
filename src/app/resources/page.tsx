@@ -132,24 +132,24 @@ export default async function ResourcesPage({ searchParams }: ResourcesPageProps
         });
 
   return (
-    <section className="relative min-h-[75vh] overflow-hidden border-b border-[var(--glass-stroke)] py-14 lg:py-20">
+    <section className="relative min-h-[75vh] overflow-hidden border-b border-[var(--glass-stroke)] py-6 sm:py-14 lg:py-20">
       <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden">
         <div className="absolute -top-24 -left-16 h-96 w-96 rounded-full bg-[var(--ambient-sky)] blur-3xl opacity-80" />
         <div className="absolute top-1/3 right-0 h-80 w-80 rounded-full bg-[var(--ambient-violet)] blur-3xl opacity-75" />
       </div>
 
-      <div className="relative mx-auto max-w-[1380px] px-5 sm:px-8 lg:px-12">
-        <div className="mb-10 border-b border-[var(--glass-stroke)] pb-8">
-          <span className="inline-flex items-center rounded-full border border-[var(--accent-border)] bg-[var(--accent-soft)] px-3.5 py-1 font-mono text-[11px] font-medium tracking-[0.16em] uppercase text-[var(--accent)]">
-            Academic Resource Library
+      <div className="relative mx-auto max-w-[1380px] px-4 sm:px-8 lg:px-12">
+        <div className="mb-5 border-b border-[var(--glass-stroke)] pb-5 sm:mb-10 sm:pb-8">
+          <span className="inline-flex items-center rounded-full border border-[var(--accent-border)] bg-[var(--accent-soft)] px-3 py-1 font-mono text-xs font-medium tracking-[0.12em] uppercase text-[var(--accent)] sm:px-3.5 sm:text-[11px] sm:tracking-[0.16em]">
+            Study Hub Library
           </span>
-          <h1 className="mt-4 font-serif text-4xl font-medium tracking-tight text-[var(--text-primary)] sm:text-5xl">
+          <h1 className="mt-3 font-serif text-[26px] leading-tight font-medium tracking-tight text-[var(--text-primary)] sm:mt-4 sm:text-5xl">
             Verified Engineering Materials
           </h1>
-          <p className="mt-3 max-w-2xl text-sm leading-relaxed text-[var(--text-secondary)]">
+          <p className="mt-2 max-w-2xl text-sm leading-relaxed text-[var(--text-secondary)] sm:mt-3">
             {hasCompleteAcademicScope
-              ? `Automatically personalized for ${studentDisplayCollege}${studentDisplayUniversity ? ` · ${studentDisplayUniversity}` : ''}. Switch anytime between My College Resources and All Resources across India.`
-              : 'Complete your college and university in your academic profile to unlock My College Resources, or switch to All Resources to explore across India.'}
+              ? `Personalized for ${studentDisplayCollege}${studentDisplayUniversity ? ` · ${studentDisplayUniversity}` : ''}.`
+              : 'Complete your college and university in your profile to unlock My College Resources.'}
           </p>
         </div>
 

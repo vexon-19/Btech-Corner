@@ -14,28 +14,28 @@ export default function ContactPage() {
   const socialLinks = getFounderSocialLinks().filter((item) => Boolean(item.url));
 
   return (
-    <section className="relative min-h-[75vh] overflow-hidden border-b border-[var(--glass-stroke)] py-20 lg:py-28">
+    <section className="relative min-h-[75vh] overflow-hidden border-b border-[var(--glass-stroke)] py-8 sm:py-20 lg:py-28">
       <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden">
         <div className="absolute -top-24 left-1/4 h-80 w-80 rounded-full bg-[var(--ambient-sky)] blur-3xl opacity-80" />
         <div className="absolute -bottom-24 right-1/4 h-80 w-80 rounded-full bg-[var(--ambient-violet)] blur-3xl opacity-75" />
       </div>
 
-      <div className="relative mx-auto max-w-[1140px] px-5 sm:px-8">
-        <FadeUp className="mb-8 border-b border-[var(--glass-stroke)] pb-5">
-          <span className="inline-flex items-center rounded-full border border-[var(--accent-border)] bg-[var(--accent-soft)] px-3.5 py-1 font-mono text-[11px] font-medium tracking-[0.16em] uppercase text-[var(--accent)]">
-            Contact & Campus Support
+      <div className="relative mx-auto max-w-[1140px] px-4 sm:px-8">
+        <FadeUp className="mb-5 border-b border-[var(--glass-stroke)] pb-4 sm:mb-8 sm:pb-5">
+          <span className="inline-flex items-center rounded-full border border-[var(--accent-border)] bg-[var(--accent-soft)] px-3 py-1 font-mono text-xs font-medium tracking-[0.1em] uppercase text-[var(--accent)] sm:px-3.5 sm:text-[11px] sm:tracking-[0.16em]">
+            Contact &amp; Campus Support
           </span>
         </FadeUp>
 
         <RevealText
           as="h1"
-          className="font-serif text-4xl leading-[1.12] font-medium tracking-tight text-[var(--text-primary)] sm:text-5xl"
+          className="font-serif text-[26px] leading-[1.18] font-medium tracking-tight text-[var(--text-primary)] sm:text-5xl sm:leading-[1.12]"
         >
           Connect with the BTech Corner initiative.
         </RevealText>
 
-        <div className="mt-10 grid grid-cols-1 gap-6 lg:grid-cols-12">
-          <FadeUp className="liquid-card space-y-6 p-8 lg:col-span-7">
+        <div className="mt-6 grid grid-cols-1 gap-5 sm:mt-10 sm:gap-6 lg:grid-cols-12">
+          <FadeUp className="liquid-card space-y-5 p-5 sm:space-y-6 sm:p-8 lg:col-span-7">
             <div className="flex items-start gap-3.5">
               <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-[var(--accent-border)] bg-[var(--accent-soft)] text-[var(--accent)]">
                 <MapPin className="h-4 w-4" aria-hidden="true" />

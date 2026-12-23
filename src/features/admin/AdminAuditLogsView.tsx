@@ -171,14 +171,46 @@ export function AdminAuditLogsView({
         </div>
       </section>
 
-      {/* Table */}
-      <div className="liquid-panel overflow-x-auto">
+      {/* Mobile Cards + Desktop Table */}
+      <div className="liquid-panel overflow-hidden">
         {filtered.length === 0 ? (
-          <div className="p-10 text-center text-xs text-[var(--text-secondary)]">
+          <div className="p-8 text-center text-sm text-[var(--text-secondary)]">
             No audit log entries match your filters.
           </div>
         ) : (
-          <table className="w-full min-w-[820px] border-collapse text-left text-xs">
+          <>
+            {/* Mobile Card List */}
+            <div className="divide-y divide-[var(--glass-stroke)] md:hidden">
+              {filtered.map((entry) => (
+                <div key={entry.id} className="space-y-2 p-4 text-xs">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="rounded-full border border-[var(--accent-border)] bg-[var(--accent-soft)] px-2.5 py-0.5 font-mono text-[11px] font-semibold text-[var(--accent)]">
+                      {entry.action}
+                    </span>
+                    <span className="font-mono text-[11px] text-[var(--text-muted)]">
+                      {formatTimestamp(entry.createdAt)}
+                    </span>
+                  </div>
+                  <div className="text-sm font-semibold text-[var(--text-primary)]">
+                    {entry.actorName}{' '}
+                    <span className="font-mono text-[11px] font-normal uppercase text-[var(--text-muted)]">
+                      · {entry.actorRole.replace('_', ' ')}
+                    </span>
+                  </div>
+                  <p className="text-sm text-[var(--text-secondary)]">
+                    {entry.reason || 'No note recorded'}
+                  </p>
+                  <p className="truncate font-mono text-xs text-[var(--text-muted)]">
+                    {entry.targetTable}
+                    {entry.targetId ? ` · ${entry.targetId.slice(0, 12)}` : ''}
+                  </p>
+                </div>
+              ))}
+            </div>
+
+            {/* Desktop Table */}
+            <div className="hidden overflow-x-auto md:block">
+              <table className="w-full min-w-[820px] border-collapse text-left text-xs">
             <thead>
               <tr className="border-b border-[var(--glass-stroke)] bg-[var(--glass-surface-subtle)] font-mono text-[10px] uppercase tracking-wider text-[var(--text-muted)]">
                 <th className="px-4 py-3 font-semibold">Timestamp</th>
@@ -285,7 +317,9 @@ export function AdminAuditLogsView({
                 );
               })}
             </tbody>
-          </table>
+              </table>
+            </div>
+          </>
         )}
       </div>
     </div>

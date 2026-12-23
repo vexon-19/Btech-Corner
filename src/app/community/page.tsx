@@ -52,19 +52,19 @@ export default async function CommunityPage() {
       <section className="relative min-h-[78vh] overflow-x-clip border-b border-[var(--glass-stroke)] py-6 sm:py-12 lg:py-16">
         <div className="mx-auto max-w-[1380px] space-y-5 px-4 sm:space-y-10 sm:px-8 lg:px-12">
           <FadeUp immediate className="border-b border-[var(--glass-stroke)] pb-4 sm:pb-6">
-            <span className="inline-flex items-center gap-2 rounded-full border border-[var(--accent-border)] bg-[var(--accent-soft)] px-3 py-1 font-mono text-[10px] font-medium tracking-[0.14em] uppercase text-[var(--accent)] sm:px-3.5 sm:text-[11px] sm:tracking-[0.16em]">
+            <span className="inline-flex items-center gap-2 rounded-full border border-[var(--accent-border)] bg-[var(--accent-soft)] px-3 py-1 font-mono text-xs font-medium tracking-[0.1em] uppercase text-[var(--accent)] sm:px-3.5 sm:text-[11px] sm:tracking-[0.16em]">
               <MessageSquare className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>All-India Student Community</span>
+              <span>Student Community</span>
             </span>
             <RevealText
               as="h1"
               immediate
-              className="mt-3 font-serif text-3xl font-medium tracking-tight text-[var(--text-primary)] sm:mt-4 sm:text-5xl"
+              className="mt-2.5 font-serif text-[26px] leading-tight font-medium tracking-tight text-[var(--text-primary)] sm:mt-4 sm:text-5xl"
             >
               Community Feeds
             </RevealText>
-            <p className="mt-1.5 max-w-2xl text-xs leading-relaxed text-[var(--text-secondary)] sm:mt-2.5 sm:text-sm">
-              Connect with {ctx.college.shortName} peers or switch to the nationwide{' '}
+            <p className="mt-1.5 max-w-2xl text-sm leading-relaxed text-[var(--text-secondary)] sm:mt-2.5">
+              Connect with {ctx.college.shortName} peers or switch to the{' '}
               <strong>India Feed</strong>.
             </p>
           </FadeUp>

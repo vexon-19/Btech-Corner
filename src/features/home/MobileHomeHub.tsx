@@ -68,31 +68,31 @@ export async function MobileHomeHub() {
   const previewEvents = eventsResult.items.slice(0, 2);
 
   return (
-    <div className="space-y-5 px-4 pt-4 pb-6 md:hidden">
+    <div className="space-y-5 px-4 pt-3.5 pb-5 md:hidden">
       {/* 1. Compact Welcome Section */}
-      <section className="space-y-1">
-        <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.16em] text-[var(--accent)]">
+      <section className="space-y-1.5">
+        <p className="font-mono text-xs font-semibold uppercase tracking-[0.12em] text-[var(--accent)]">
           {collegeShort ? `${collegeShort} · BTech Corner` : 'BTech Corner'}
         </p>
-        <h1 className="font-serif text-2xl leading-tight font-medium text-[var(--text-primary)]">
+        <h1 className="font-serif text-[26px] leading-[1.18] font-medium text-[var(--text-primary)]">
           {firstName ? `Welcome back, ${firstName}.` : 'Your campus, simplified.'}
         </h1>
-        <p className="text-xs leading-relaxed text-[var(--text-secondary)]">
+        <p className="text-sm leading-relaxed text-[var(--text-secondary)]">
           {ctx
-            ? 'Jump straight to notes, peers, teams, or upcoming campus events.'
-            : 'Notes, student community, project teams, events, and SHREE AI in one place.'}
+            ? 'Jump straight to notes, peers, teams, or campus events.'
+            : 'Notes, community, teams, events, and SHREE AI in one app.'}
         </p>
         {!ctx && (
-          <div className="flex gap-2 pt-2">
+          <div className="flex gap-2.5 pt-2">
             <Link
               href="/login"
-              className="inline-flex h-10 flex-1 items-center justify-center rounded-full border border-[var(--glass-stroke)] bg-[var(--glass-surface-strong)] px-4 text-xs font-semibold text-[var(--text-primary)]"
+              className="inline-flex h-11 flex-1 items-center justify-center rounded-full border border-[var(--glass-stroke)] bg-[var(--glass-surface-strong)] px-4 text-sm font-semibold text-[var(--text-primary)]"
             >
               Sign In
             </Link>
             <Link
               href="/register"
-              className="inline-flex h-10 flex-1 items-center justify-center rounded-full bg-[var(--accent)] px-4 text-xs font-semibold text-[var(--accent-foreground)]"
+              className="inline-flex h-11 flex-1 items-center justify-center rounded-full bg-[var(--accent)] px-4 text-sm font-semibold text-[var(--accent-foreground)]"
             >
               Get Started
             </Link>
@@ -118,15 +118,15 @@ export async function MobileHomeHub() {
             name="q"
             placeholder={
               ctx
-                ? 'Search notes, subjects, PYQs, branches...'
-                : 'Sign in to search Study Hub resources...'
+                ? 'Search notes, PYQs...'
+                : 'Search notes, PYQs...'
             }
             aria-label="Search BTech Corner resources"
-            className="liquid-input h-11 w-full rounded-2xl pr-20 pl-10 text-sm"
+            className="liquid-input h-12 w-full rounded-2xl pr-20 pl-10 text-[15px]"
           />
           <button
             type="submit"
-            className="absolute top-1/2 right-1.5 inline-flex h-8 -translate-y-1/2 items-center rounded-xl bg-[var(--accent)] px-3 text-[11px] font-semibold text-[var(--accent-foreground)]"
+            className="absolute top-1/2 right-1.5 inline-flex h-9 -translate-y-1/2 items-center rounded-xl bg-[var(--accent)] px-3.5 text-xs font-semibold text-[var(--accent-foreground)]"
           >
             Search
           </button>
@@ -141,16 +141,16 @@ export async function MobileHomeHub() {
             <Link
               key={card.href}
               href={card.href}
-              className="flex min-h-[76px] items-center gap-3 rounded-2xl border border-[var(--glass-stroke)] bg-[var(--glass-surface-strong)] p-3.5 shadow-xs transition-colors active:scale-[0.98] hover:border-[var(--accent-border)]"
+              className="flex min-h-[84px] flex-col items-start gap-2 rounded-2xl border border-[var(--glass-stroke)] bg-[var(--glass-surface-strong)] p-3.5 shadow-xs transition-colors active:scale-[0.98] hover:border-[var(--accent-border)] min-[420px]:flex-row min-[420px]:items-center min-[420px]:gap-3"
             >
-              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[var(--accent-soft)] text-[var(--accent)]">
-                <Icon className="h-[18px] w-[18px]" aria-hidden="true" />
+              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[var(--accent-soft)] text-[var(--accent)] min-[420px]:h-10 min-[420px]:w-10">
+                <Icon className="h-[18px] w-[18px] min-[420px]:h-5 min-[420px]:w-5" aria-hidden="true" />
               </span>
-              <div className="min-w-0">
-                <p className="truncate text-sm font-semibold text-[var(--text-primary)]">
+              <div className="min-w-0 w-full">
+                <p className="truncate text-[15px] font-semibold leading-tight text-[var(--text-primary)]">
                   {card.label}
                 </p>
-                <p className="truncate text-[11px] text-[var(--text-secondary)]">
+                <p className="mt-0.5 truncate text-xs text-[var(--text-secondary)]">
                   {card.desc}
                 </p>
               </div>
@@ -160,17 +160,17 @@ export async function MobileHomeHub() {
       </section>
 
       {/* 4. Latest 3 Approved Resources */}
-      <section aria-label="Latest Approved Resources" className="space-y-2.5">
-        <div className="flex items-center justify-between">
-          <h2 className="text-sm font-semibold text-[var(--text-primary)]">
+      <section aria-label="Latest Approved Resources" className="space-y-3">
+        <div className="flex items-center justify-between gap-2">
+          <h2 className="text-lg font-semibold leading-tight text-[var(--text-primary)]">
             Latest Study Resources
           </h2>
           <Link
             href="/resources?scope=all"
-            className="inline-flex items-center gap-0.5 text-xs font-semibold text-[var(--accent)]"
+            className="inline-flex min-h-9 shrink-0 items-center gap-0.5 text-[13px] font-semibold text-[var(--accent)]"
           >
             <span>View All</span>
-            <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
+            <ChevronRight className="h-4 w-4" aria-hidden="true" />
           </Link>
         </div>
 
@@ -180,22 +180,22 @@ export async function MobileHomeHub() {
             className="flex items-center justify-between gap-3 rounded-2xl border border-[var(--glass-stroke)] bg-[var(--glass-surface-strong)] p-4"
           >
             <div className="flex min-w-0 items-center gap-3">
-              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[var(--accent-soft)] text-[var(--accent)]">
+              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[var(--accent-soft)] text-[var(--accent)]">
                 <Lock className="h-4 w-4" aria-hidden="true" />
               </span>
               <div className="min-w-0">
-                <p className="text-xs font-semibold text-[var(--text-primary)]">
+                <p className="text-sm font-semibold text-[var(--text-primary)]">
                   Sign in to unlock Study Hub
                 </p>
-                <p className="text-[11px] text-[var(--text-secondary)]">
-                  Access notes, PYQs &amp; lab solutions for your branch.
+                <p className="mt-0.5 text-xs text-[var(--text-secondary)]">
+                  Notes, PYQs &amp; lab files for your branch.
                 </p>
               </div>
             </div>
             <ArrowRight className="h-4 w-4 shrink-0 text-[var(--accent)]" aria-hidden="true" />
           </Link>
         ) : resources.length === 0 ? (
-          <div className="rounded-2xl border border-[var(--glass-stroke)] bg-[var(--glass-surface-strong)] p-4 text-xs text-[var(--text-secondary)]">
+          <div className="rounded-2xl border border-[var(--glass-stroke)] bg-[var(--glass-surface-strong)] p-4 text-sm text-[var(--text-secondary)]">
             No approved resources available yet.{' '}
             <Link href="/dashboard/upload" className="font-semibold text-[var(--accent)]">
               Upload the first one
@@ -203,25 +203,25 @@ export async function MobileHomeHub() {
             .
           </div>
         ) : (
-          <div className="space-y-2">
+          <div className="space-y-2.5">
             {resources.map((item) => (
               <Link
                 key={item.id}
                 href={`/resources/${encodeURIComponent(item.id)}`}
-                className="block rounded-2xl border border-[var(--glass-stroke)] bg-[var(--glass-surface-strong)] p-3.5 transition-colors active:scale-[0.99] hover:border-[var(--accent-border)]"
+                className="block rounded-2xl border border-[var(--glass-stroke)] bg-[var(--glass-surface-strong)] p-4 transition-colors active:scale-[0.99] hover:border-[var(--accent-border)]"
               >
                 <div className="flex items-center justify-between gap-2">
-                  <span className="truncate font-mono text-[10px] font-semibold uppercase text-[var(--accent)]">
+                  <span className="truncate font-mono text-xs font-semibold uppercase text-[var(--accent)]">
                     {item.category}
                   </span>
-                  <span className="shrink-0 font-mono text-[10px] text-[var(--text-muted)]">
+                  <span className="shrink-0 font-mono text-xs text-[var(--text-muted)]">
                     Sem {item.semester}
                   </span>
                 </div>
-                <p className="mt-1 line-clamp-1 text-sm font-semibold text-[var(--text-primary)]">
+                <p className="mt-1.5 line-clamp-2 text-[15px] leading-snug font-semibold text-[var(--text-primary)]">
                   {item.title}
                 </p>
-                <p className="mt-0.5 truncate text-[11px] text-[var(--text-secondary)]">
+                <p className="mt-1 truncate text-xs text-[var(--text-secondary)]">
                   {item.subject} · {item.downloadCount} downloads
                 </p>
               </Link>
@@ -231,32 +231,32 @@ export async function MobileHomeHub() {
       </section>
 
       {/* 5. My College Feed Preview */}
-      <section aria-label="My College Feed Preview" className="space-y-2.5">
-        <div className="flex items-center justify-between">
-          <h2 className="text-sm font-semibold text-[var(--text-primary)]">
+      <section aria-label="My College Feed Preview" className="space-y-3">
+        <div className="flex items-center justify-between gap-2">
+          <h2 className="text-lg font-semibold leading-tight text-[var(--text-primary)]">
             My College Feed
           </h2>
           <Link
             href="/community"
-            className="inline-flex items-center gap-0.5 text-xs font-semibold text-[var(--accent)]"
+            className="inline-flex min-h-9 shrink-0 items-center gap-0.5 text-[13px] font-semibold text-[var(--accent)]"
           >
             <span>Open Feed</span>
-            <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
+            <ChevronRight className="h-4 w-4" aria-hidden="true" />
           </Link>
         </div>
 
         {!ctx ? (
           <Link
             href="/login?next=/community"
-            className="flex items-center justify-between gap-3 rounded-2xl border border-[var(--glass-stroke)] bg-[var(--glass-surface-strong)] p-4 text-xs"
+            className="flex items-center justify-between gap-3 rounded-2xl border border-[var(--glass-stroke)] bg-[var(--glass-surface-strong)] p-4 text-sm"
           >
             <span className="text-[var(--text-secondary)]">
-              Sign in to see posts and discussions from your college peers.
+              Sign in to see posts and discussions from your campus.
             </span>
             <ArrowRight className="h-4 w-4 shrink-0 text-[var(--accent)]" aria-hidden="true" />
           </Link>
         ) : previewPosts.length === 0 ? (
-          <div className="rounded-2xl border border-[var(--glass-stroke)] bg-[var(--glass-surface-strong)] p-4 text-xs text-[var(--text-secondary)]">
+          <div className="rounded-2xl border border-[var(--glass-stroke)] bg-[var(--glass-surface-strong)] p-4 text-sm text-[var(--text-secondary)]">
             No posts in {collegeShort} yet.{' '}
             <Link href="/community" className="font-semibold text-[var(--accent)]">
               Start the conversation
@@ -264,20 +264,20 @@ export async function MobileHomeHub() {
             .
           </div>
         ) : (
-          <div className="space-y-2">
+          <div className="space-y-2.5">
             {previewPosts.map((post) => (
               <Link
                 key={post.id}
                 href={`/community/${encodeURIComponent(post.id)}`}
-                className="block rounded-2xl border border-[var(--glass-stroke)] bg-[var(--glass-surface-strong)] p-3.5 transition-colors active:scale-[0.99]"
+                className="block rounded-2xl border border-[var(--glass-stroke)] bg-[var(--glass-surface-strong)] p-4 transition-colors active:scale-[0.99]"
               >
-                <p className="line-clamp-1 text-sm font-semibold text-[var(--text-primary)]">
+                <p className="line-clamp-1 text-[15px] font-semibold text-[var(--text-primary)]">
                   {post.title}
                 </p>
-                <p className="mt-0.5 line-clamp-2 text-[11px] text-[var(--text-secondary)]">
+                <p className="mt-1 line-clamp-2 text-sm leading-snug text-[var(--text-secondary)]">
                   {post.body}
                 </p>
-                <p className="mt-1.5 font-mono text-[10px] text-[var(--text-muted)]">
+                <p className="mt-2 font-mono text-xs text-[var(--text-muted)]">
                   {post.authorName} · {post.likesCount} likes · {post.replyCount} replies
                 </p>
               </Link>
@@ -287,24 +287,24 @@ export async function MobileHomeHub() {
       </section>
 
       {/* 6. Upcoming Events Preview */}
-      <section aria-label="Upcoming Events Preview" className="space-y-2.5">
-        <div className="flex items-center justify-between">
-          <h2 className="text-sm font-semibold text-[var(--text-primary)]">
+      <section aria-label="Upcoming Events Preview" className="space-y-3">
+        <div className="flex items-center justify-between gap-2">
+          <h2 className="text-lg font-semibold leading-tight text-[var(--text-primary)]">
             Upcoming Events
           </h2>
           <Link
             href="/events"
-            className="inline-flex items-center gap-0.5 text-xs font-semibold text-[var(--accent)]"
+            className="inline-flex min-h-9 shrink-0 items-center gap-0.5 text-[13px] font-semibold text-[var(--accent)]"
           >
             <span>See Events</span>
-            <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
+            <ChevronRight className="h-4 w-4" aria-hidden="true" />
           </Link>
         </div>
 
         {!ctx ? (
           <Link
             href="/login?next=/events"
-            className="flex items-center justify-between gap-3 rounded-2xl border border-[var(--glass-stroke)] bg-[var(--glass-surface-strong)] p-4 text-xs"
+            className="flex items-center justify-between gap-3 rounded-2xl border border-[var(--glass-stroke)] bg-[var(--glass-surface-strong)] p-4 text-sm"
           >
             <span className="text-[var(--text-secondary)]">
               Sign in to view verified hackathons, fests &amp; workshops.
@@ -312,26 +312,26 @@ export async function MobileHomeHub() {
             <ArrowRight className="h-4 w-4 shrink-0 text-[var(--accent)]" aria-hidden="true" />
           </Link>
         ) : previewEvents.length === 0 ? (
-          <div className="rounded-2xl border border-[var(--glass-stroke)] bg-[var(--glass-surface-strong)] p-4 text-xs text-[var(--text-secondary)]">
-            No upcoming events published right now. Check back soon.
+          <div className="rounded-2xl border border-[var(--glass-stroke)] bg-[var(--glass-surface-strong)] p-4 text-sm text-[var(--text-secondary)]">
+            No upcoming events published right now.
           </div>
         ) : (
-          <div className="space-y-2">
+          <div className="space-y-2.5">
             {previewEvents.map((ev) => (
               <Link
                 key={ev.id}
                 href="/events"
-                className="flex items-center justify-between gap-3 rounded-2xl border border-[var(--glass-stroke)] bg-[var(--glass-surface-strong)] p-3.5"
+                className="flex items-center justify-between gap-3 rounded-2xl border border-[var(--glass-stroke)] bg-[var(--glass-surface-strong)] p-4"
               >
                 <div className="min-w-0">
-                  <p className="truncate text-sm font-semibold text-[var(--text-primary)]">
+                  <p className="truncate text-[15px] font-semibold text-[var(--text-primary)]">
                     {ev.title}
                   </p>
-                  <p className="truncate text-[11px] text-[var(--text-secondary)]">
+                  <p className="mt-0.5 truncate text-xs text-[var(--text-secondary)]">
                     {ev.organizerName} · {ev.startDate}
                   </p>
                 </div>
-                <span className="shrink-0 rounded-full bg-[var(--accent-soft)] px-2.5 py-0.5 font-mono text-[10px] font-semibold uppercase text-[var(--accent)]">
+                <span className="shrink-0 rounded-full bg-[var(--accent-soft)] px-2.5 py-1 font-mono text-xs font-semibold uppercase text-[var(--accent)]">
                   {ev.eventType.replace('_', ' ')}
                 </span>
               </Link>
@@ -347,15 +347,15 @@ export async function MobileHomeHub() {
           className="flex items-center justify-between gap-3 rounded-2xl border border-[var(--accent-border)] bg-[var(--accent-soft)] p-4 shadow-xs transition-colors active:scale-[0.99]"
         >
           <div className="flex min-w-0 items-center gap-3">
-            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[var(--accent)] text-[var(--accent-foreground)]">
+            <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[var(--accent)] text-[var(--accent-foreground)]">
               <Sparkles className="h-5 w-5" aria-hidden="true" />
             </span>
             <div className="min-w-0">
-              <p className="text-sm font-semibold text-[var(--text-primary)]">
+              <p className="text-[15px] font-semibold text-[var(--text-primary)]">
                 Ask SHREE AI
               </p>
-              <p className="truncate text-[11px] text-[var(--text-secondary)]">
-                Find notes, explain topics &amp; debug code in Hinglish or English
+              <p className="truncate text-xs text-[var(--text-secondary)]">
+                Notes, concepts &amp; code help in Hinglish
               </p>
             </div>
           </div>

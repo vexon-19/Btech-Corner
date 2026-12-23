@@ -60,7 +60,7 @@ export function MobileBottomNav() {
               >
                 <Icon className="h-[18px] w-[18px] shrink-0" aria-hidden="true" />
               </span>
-              <span className={cn('truncate text-[10px] leading-none', active ? 'font-semibold' : 'font-medium')}>
+              <span className={cn('truncate text-[11px] leading-none', active ? 'font-semibold' : 'font-medium')}>
                 {tab.label}
               </span>
             </Link>

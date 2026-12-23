@@ -187,8 +187,8 @@ export function MyProfileWorkspace({ context, initialData }: MyProfileWorkspaceP
   const memberSince = formatDateLabel(context.profile.createdAt);
 
   return (
-    <div className="relative min-h-[82vh] overflow-hidden border-b border-[var(--glass-stroke)] py-8 sm:py-10">
-      <div className="mx-auto max-w-[1380px] space-y-6 px-5 sm:px-8 lg:px-12">
+    <div className="relative min-h-[82vh] overflow-hidden border-b border-[var(--glass-stroke)] py-5 sm:py-10">
+      <div className="mx-auto max-w-[1380px] space-y-5 px-4 sm:space-y-6 sm:px-8 lg:px-12">
         {/* 1. Profile Hero Section */}
         <motion.section
           initial={prefersReduced ? { opacity: 1 } : { opacity: 0, y: 12, scale: 0.97 }}
@@ -197,7 +197,7 @@ export function MyProfileWorkspace({ context, initialData }: MyProfileWorkspaceP
           className="liquid-card overflow-hidden"
         >
           {/* Wide Cover / Banner */}
-          <div className="relative h-36 w-full overflow-hidden border-b border-[var(--glass-stroke)] bg-[var(--glass-surface-subtle)] sm:h-48">
+          <div className="relative h-24 w-full overflow-hidden border-b border-[var(--glass-stroke)] bg-[var(--glass-surface-subtle)] sm:h-48">
             <div className="editorial-grid-bg absolute inset-0 opacity-75" />
             <div
               className="absolute inset-0"
@@ -206,27 +206,27 @@ export function MyProfileWorkspace({ context, initialData }: MyProfileWorkspaceP
                   'linear-gradient(120deg, var(--accent-soft) 0%, transparent 55%, rgba(16, 27, 53, 0.06) 100%)',
               }}
             />
-            <div className="relative flex h-full items-start justify-between p-5 sm:p-7">
-              <span className="inline-flex items-center gap-1.5 rounded-full border border-[var(--glass-stroke)] bg-[var(--glass-surface-strong)] px-3 py-1 font-mono text-[10px] font-semibold tracking-[0.16em] uppercase text-[var(--accent)] backdrop-blur-md">
+            <div className="relative flex h-full items-start justify-between p-3.5 sm:p-7">
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-[var(--glass-stroke)] bg-[var(--glass-surface-strong)] px-2.5 py-1 font-mono text-[10px] font-semibold tracking-[0.1em] uppercase text-[var(--accent)] backdrop-blur-md sm:px-3 sm:tracking-[0.16em]">
                 <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>Verified Academic Profile</span>
+                <span>Academic Profile</span>
               </span>
 
               <Link
                 href="/dashboard"
-                className="inline-flex items-center gap-1.5 rounded-full border border-[var(--glass-stroke)] bg-[var(--glass-surface-strong)] px-3.5 py-1.5 text-xs font-medium text-[var(--text-primary)] backdrop-blur-xl transition-all hover:border-[var(--accent)] hover:text-[var(--accent)]"
+                className="inline-flex items-center gap-1 rounded-full border border-[var(--glass-stroke)] bg-[var(--glass-surface-strong)] px-3 py-1.5 text-xs font-medium text-[var(--text-primary)] backdrop-blur-xl transition-all hover:border-[var(--accent)] hover:text-[var(--accent)] sm:gap-1.5 sm:px-3.5"
               >
-                <span>Branch Dashboard</span>
+                <span>Dashboard</span>
                 <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
               </Link>
             </div>
           </div>
 
           {/* Overlapping Avatar + Identity + Quick Actions */}
-          <div className="px-6 pb-7 sm:px-8 sm:pb-8">
-            <div className="flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
-              <div className="flex flex-col gap-5 sm:flex-row sm:items-end">
-                <div className="group/avatar relative -mt-14 shrink-0 self-start sm:-mt-16">
+          <div className="px-4 pb-5 sm:px-8 sm:pb-8">
+            <div className="flex flex-col gap-4 sm:gap-5 lg:flex-row lg:items-end lg:justify-between">
+              <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:gap-5">
+                <div className="group/avatar relative -mt-10 shrink-0 self-start sm:-mt-16">
                   <div className="transition-transform duration-200 group-hover/avatar:scale-[1.03]">
                     <UserAvatar
                       name={fullName}
@@ -248,7 +248,7 @@ export function MyProfileWorkspace({ context, initialData }: MyProfileWorkspaceP
 
                 <div className="space-y-2 pt-1">
                   <div className="flex flex-wrap items-center gap-2.5">
-                    <h1 className="font-serif text-3xl font-medium tracking-tight text-[var(--text-primary)] sm:text-4xl">
+                    <h1 className="font-serif text-2xl font-medium tracking-tight text-[var(--text-primary)] sm:text-4xl">
                       {fullName}
                     </h1>
                     {username && (
@@ -371,23 +371,26 @@ export function MyProfileWorkspace({ context, initialData }: MyProfileWorkspaceP
             staggerDelay={0.05}
             className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5 lg:gap-4"
           >
-            {statCards.map((stat) => {
+            {statCards.map((stat, idx) => {
               const Icon = stat.icon;
               return (
-                <StaggerItem key={stat.label}>
-                  <div className="liquid-card liquid-card-hover group h-full p-5">
+                <StaggerItem
+                  key={stat.label}
+                  className={idx === statCards.length - 1 ? 'col-span-2 sm:col-span-1' : undefined}
+                >
+                  <div className="liquid-card liquid-card-hover group h-full p-3.5 sm:p-5">
                     <div className="flex items-center justify-between gap-2">
-                      <span className="font-mono text-[10px] font-semibold tracking-[0.14em] uppercase text-[var(--text-muted)]">
+                      <span className="font-mono text-xs font-semibold tracking-[0.06em] uppercase text-[var(--text-muted)] sm:text-[10px] sm:tracking-[0.14em]">
                         {stat.label}
                       </span>
-                      <span className="inline-flex h-8 w-8 items-center justify-center rounded-xl bg-[var(--accent-soft)] text-[var(--accent)] transition-transform duration-200 group-hover:scale-110">
+                      <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-[var(--accent-soft)] text-[var(--accent)] transition-transform duration-200 group-hover:scale-110">
                         <Icon className="h-4 w-4" aria-hidden="true" />
                       </span>
                     </div>
-                    <p className="mt-3 font-serif text-3xl font-medium tabular-nums text-[var(--text-primary)]">
+                    <p className="mt-2 font-serif text-2xl font-medium tabular-nums text-[var(--text-primary)] sm:mt-3 sm:text-3xl">
                       <AnimatedCounter value={stat.value} />
                     </p>
-                    <p className="mt-1 text-[11px] text-[var(--text-secondary)]">{stat.sub}</p>
+                    <p className="mt-0.5 text-xs text-[var(--text-secondary)] sm:mt-1 sm:text-[11px]">{stat.sub}</p>
                   </div>
                 </StaggerItem>
               );
@@ -428,7 +431,7 @@ export function MyProfileWorkspace({ context, initialData }: MyProfileWorkspaceP
             </div>
           </div>
 
-          <div className="p-5 sm:p-8">
+          <div className="p-4 sm:p-8">
             {/* TAB 1: OVERVIEW */}
             {activeTab === 'overview' && (
               <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">

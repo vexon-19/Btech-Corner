@@ -30,18 +30,18 @@ export default async function ContributorsPage() {
   ]);
 
   return (
-    <section className="relative min-h-[78vh] overflow-hidden border-b border-[var(--glass-stroke)] py-14 lg:py-20">
-      <div className="relative mx-auto max-w-[1380px] px-5 sm:px-8 lg:px-12">
-        <FadeUp immediate className="mb-10 flex flex-col justify-between gap-6 border-b border-[var(--glass-stroke)] pb-8 lg:flex-row lg:items-end">
+    <section className="relative min-h-[78vh] overflow-hidden border-b border-[var(--glass-stroke)] py-6 sm:py-14 lg:py-20">
+      <div className="relative mx-auto max-w-[1380px] px-4 sm:px-8 lg:px-12">
+        <FadeUp immediate className="mb-6 flex flex-col justify-between gap-4 border-b border-[var(--glass-stroke)] pb-5 sm:mb-10 sm:gap-6 sm:pb-8 lg:flex-row lg:items-end">
           <div>
-            <span className="inline-flex items-center gap-2 rounded-full border border-[var(--accent-border)] bg-[var(--accent-soft)] px-3.5 py-1 font-mono text-[11px] font-medium tracking-[0.16em] uppercase text-[var(--accent)]">
+            <span className="inline-flex items-center gap-2 rounded-full border border-[var(--accent-border)] bg-[var(--accent-soft)] px-3 py-1 font-mono text-xs font-medium tracking-[0.1em] uppercase text-[var(--accent)] sm:px-3.5 sm:text-[11px] sm:tracking-[0.16em]">
               <Award className="h-3.5 w-3.5" aria-hidden="true" />
               <span>Contributor Leaderboard</span>
             </span>
             <RevealText
               as="h1"
               immediate
-              className="mt-4 font-serif text-4xl font-medium tracking-tight text-[var(--text-primary)] sm:text-5xl"
+              className="mt-3 font-serif text-[26px] leading-tight font-medium tracking-tight text-[var(--text-primary)] sm:mt-4 sm:text-5xl"
             >
               Verified Peer Contributors.
             </RevealText>

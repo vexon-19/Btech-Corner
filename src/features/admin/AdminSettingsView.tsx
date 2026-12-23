@@ -1099,7 +1099,7 @@ export function AdminSettingsView({
         {isSuperAdmin && (
           <div className="border-t border-[var(--glass-stroke)] pt-5 space-y-4">
             <form onSubmit={handleSearchUsers} className="flex flex-wrap gap-2">
-              <div className="relative flex-1 min-w-[220px]">
+              <div className="relative min-w-0 flex-1 sm:min-w-[220px]">
                 <Search
                   className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--text-muted)]"
                   aria-hidden="true"

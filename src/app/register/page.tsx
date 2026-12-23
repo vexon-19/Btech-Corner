@@ -53,28 +53,27 @@ export default async function RegisterPage({ searchParams }: RegisterPageProps) 
     params.oauth_error || params.error_description || params.error || undefined;
 
   return (
-    <section className="relative overflow-x-clip border-b border-[var(--glass-stroke)] py-14 lg:py-20">
+    <section className="relative overflow-x-clip border-b border-[var(--glass-stroke)] py-6 sm:py-14 lg:py-20">
       <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden">
         <div className="absolute -top-24 -left-16 h-96 w-96 rounded-full bg-[var(--ambient-sky)] blur-3xl opacity-80" />
         <div className="absolute top-1/2 right-0 h-80 w-80 rounded-full bg-[var(--ambient-violet)] blur-3xl opacity-75" />
       </div>
 
-      <div className="relative mx-auto max-w-[1380px] px-5 sm:px-8 lg:px-12">
-        <div className="grid grid-cols-1 items-start gap-12 lg:grid-cols-12 lg:gap-14">
+      <div className="relative mx-auto max-w-[1380px] px-4 sm:px-8 lg:px-12">
+        <div className="grid grid-cols-1 items-start gap-5 sm:gap-10 lg:grid-cols-12 lg:gap-14">
           {/* Left Editorial Onboarding Narrative */}
           <div className="lg:col-span-5 lg:sticky lg:top-28">
-            <span className="inline-flex items-center rounded-full border border-[var(--accent-border)] bg-[var(--accent-soft)] px-3.5 py-1 font-mono text-[11px] font-medium tracking-[0.16em] uppercase text-[var(--accent)]">
+            <span className="inline-flex items-center rounded-full border border-[var(--accent-border)] bg-[var(--accent-soft)] px-3 py-1 font-mono text-xs font-medium tracking-[0.1em] uppercase text-[var(--accent)] sm:px-3.5 sm:text-[11px] sm:tracking-[0.16em]">
               All-India Engineering Network
             </span>
-            <h1 className="mt-4 font-serif text-4xl leading-[1.1] font-medium tracking-tight text-[var(--text-primary)] sm:text-5xl">
-              Join India’s engineering student community.
+            <h1 className="mt-3 font-serif text-[26px] leading-[1.15] font-medium tracking-tight text-[var(--text-primary)] sm:mt-4 sm:text-5xl sm:leading-[1.1]">
+              Join BTech Corner.
             </h1>
-            <p className="mt-4 text-sm leading-relaxed text-[var(--text-secondary)] sm:text-base">
-              Register from any B.Tech, B.E., Diploma, or M.Tech college across India. Select your
-              university and enter your college’s official name to personalize your campus network.
+            <p className="mt-1.5 text-sm leading-relaxed text-[var(--text-secondary)] sm:mt-4 sm:text-base">
+              Register from any B.Tech, B.E., Diploma, or M.Tech college across India.
             </p>
 
-            <div className="mt-8 space-y-4">
+            <div className="mt-8 hidden space-y-4 lg:block">
               <div className="liquid-card flex items-start gap-3.5 p-4">
                 <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-[var(--accent-border)] bg-[var(--accent-soft)] text-[var(--accent)]">
                   <Lock className="h-4 w-4" aria-hidden="true" />

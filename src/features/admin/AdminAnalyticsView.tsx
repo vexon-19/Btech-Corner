@@ -160,41 +160,67 @@ export function AdminAnalyticsView({
         </div>
 
         {bundle.topDownloadedResources.length > 0 ? (
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs">
-              <thead>
-                <tr className="border-b border-[var(--glass-stroke)] font-mono text-[10px] uppercase text-[var(--text-muted)]">
-                  <th className="py-2.5 pr-4">Resource</th>
-                  <th className="py-2.5 pr-4">Subject</th>
-                  <th className="py-2.5 pr-4">Branch</th>
-                  <th className="py-2.5 pr-4 text-right">Downloads</th>
-                  <th className="py-2.5 text-right">Helpful</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-[var(--glass-stroke)]">
-                {bundle.topDownloadedResources.map((item) => (
-                  <tr key={item.id} className="hover:bg-[var(--glass-surface-subtle)]">
-                    <td className="py-3 pr-4 font-medium text-[var(--text-primary)]">
-                      <Link href={`/resources/${item.id}`} className="hover:text-[var(--accent)] hover:underline">
-                        {item.title}
-                      </Link>
-                    </td>
-                    <td className="py-3 pr-4 text-[var(--text-secondary)]">{item.subjectName}</td>
-                    <td className="py-3 pr-4 text-[var(--text-secondary)]">{item.branchName}</td>
-                    <td className="py-3 pr-4 text-right font-mono font-semibold text-[var(--text-primary)]">
-                      <span className="inline-flex items-center gap-1">
-                        <Download className="h-3 w-3 text-[var(--accent)]" aria-hidden="true" />
-                        {item.downloadCount}
-                      </span>
-                    </td>
-                    <td className="py-3 text-right font-mono text-[var(--text-secondary)]">
-                      {item.helpfulCount}
-                    </td>
+          <>
+            {/* Mobile Card List */}
+            <div className="space-y-2.5 md:hidden">
+              {bundle.topDownloadedResources.map((item) => (
+                <div
+                  key={item.id}
+                  className="rounded-xl border border-[var(--glass-stroke)] bg-[var(--glass-surface-subtle)] p-3.5"
+                >
+                  <Link
+                    href={`/resources/${item.id}`}
+                    className="text-sm font-semibold text-[var(--text-primary)] hover:text-[var(--accent)]"
+                  >
+                    {item.title}
+                  </Link>
+                  <p className="mt-0.5 text-xs text-[var(--text-secondary)]">
+                    {item.subjectName} · {item.branchName}
+                  </p>
+                  <p className="mt-1.5 font-mono text-xs text-[var(--text-primary)]">
+                    {item.downloadCount} downloads · {item.helpfulCount} helpful
+                  </p>
+                </div>
+              ))}
+            </div>
+
+            {/* Desktop Table */}
+            <div className="hidden overflow-x-auto md:block">
+              <table className="w-full text-left text-xs">
+                <thead>
+                  <tr className="border-b border-[var(--glass-stroke)] font-mono text-[10px] uppercase text-[var(--text-muted)]">
+                    <th className="py-2.5 pr-4">Resource</th>
+                    <th className="py-2.5 pr-4">Subject</th>
+                    <th className="py-2.5 pr-4">Branch</th>
+                    <th className="py-2.5 pr-4 text-right">Downloads</th>
+                    <th className="py-2.5 text-right">Helpful</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+                </thead>
+                <tbody className="divide-y divide-[var(--glass-stroke)]">
+                  {bundle.topDownloadedResources.map((item) => (
+                    <tr key={item.id} className="hover:bg-[var(--glass-surface-subtle)]">
+                      <td className="py-3 pr-4 font-medium text-[var(--text-primary)]">
+                        <Link href={`/resources/${item.id}`} className="hover:text-[var(--accent)] hover:underline">
+                          {item.title}
+                        </Link>
+                      </td>
+                      <td className="py-3 pr-4 text-[var(--text-secondary)]">{item.subjectName}</td>
+                      <td className="py-3 pr-4 text-[var(--text-secondary)]">{item.branchName}</td>
+                      <td className="py-3 pr-4 text-right font-mono font-semibold text-[var(--text-primary)]">
+                        <span className="inline-flex items-center gap-1">
+                          <Download className="h-3 w-3 text-[var(--accent)]" aria-hidden="true" />
+                          {item.downloadCount}
+                        </span>
+                      </td>
+                      <td className="py-3 text-right font-mono text-[var(--text-secondary)]">
+                        {item.helpfulCount}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </>
         ) : (
           <p className="rounded-2xl border border-dashed border-[var(--glass-stroke)] p-6 text-center text-xs text-[var(--text-secondary)]">
             No approved resource download data recorded yet.

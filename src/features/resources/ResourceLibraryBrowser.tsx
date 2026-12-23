@@ -456,10 +456,10 @@ export function ResourceLibraryBrowser({
   };
 
   const prefersReduced = useReducedMotion();
-  const controlClass = 'liquid-input h-10 w-full px-3 text-xs';
+  const controlClass = 'liquid-input h-10 w-full px-3 text-sm sm:text-xs';
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-5 sm:space-y-8">
       {/* Search & Multi-Facet Filter Bar */}
       <div className="liquid-panel-strong space-y-5 p-4 sm:p-6">
         {/* Two-option Scope Switcher: My College Resources vs All Resources */}
@@ -593,6 +593,51 @@ export function ResourceLibraryBrowser({
                 <span>Reset</span>
               </button>
             </div>
+          </div>
+
+          {/* Compact horizontal category chips for 1-tap mobile filtering */}
+          <div
+            role="group"
+            aria-label="Quick category filter"
+            className="no-scrollbar flex flex-nowrap gap-2 overflow-x-auto pb-0.5 md:hidden"
+          >
+            <button
+              type="button"
+              onClick={() => {
+                setCategoryId('');
+                void fetchFiltered({ categoryId: '' });
+              }}
+              className={cn(
+                'shrink-0 whitespace-nowrap rounded-full border px-3.5 py-1.5 text-xs font-semibold transition',
+                !categoryId
+                  ? 'border-[var(--accent-border)] bg-[var(--accent-soft)] text-[var(--accent)]'
+                  : 'border-[var(--glass-stroke)] bg-[var(--glass-surface-subtle)] text-[var(--text-secondary)]',
+              )}
+            >
+              All
+            </button>
+            {categories.map((cat) => {
+              const active = categoryId === String(cat.id);
+              return (
+                <button
+                  key={cat.id}
+                  type="button"
+                  onClick={() => {
+                    const nextVal = active ? '' : String(cat.id);
+                    setCategoryId(nextVal);
+                    void fetchFiltered({ categoryId: nextVal });
+                  }}
+                  className={cn(
+                    'shrink-0 whitespace-nowrap rounded-full border px-3.5 py-1.5 text-xs font-semibold transition',
+                    active
+                      ? 'border-[var(--accent-border)] bg-[var(--accent-soft)] text-[var(--accent)]'
+                      : 'border-[var(--glass-stroke)] bg-[var(--glass-surface-subtle)] text-[var(--text-secondary)]',
+                  )}
+                >
+                  {cat.name}
+                </button>
+              );
+            })}
           </div>
 
           {/* All Filter Axes + Sort */}
@@ -877,38 +922,37 @@ export function ResourceLibraryBrowser({
           ))}
         </div>
       ) : resources.length === 0 ? (
-        <PopIn immediate scale={0.95} className="liquid-card group p-12 text-center">
-          <div className="mx-auto inline-flex h-14 w-14 items-center justify-center rounded-2xl border border-[var(--accent-border)] bg-[var(--accent-soft)] text-[var(--accent)] transition-transform duration-200 group-hover:scale-110">
-            <BookOpen className="h-7 w-7" aria-hidden="true" />
+        <PopIn immediate scale={0.95} className="liquid-card group p-6 text-center sm:p-12">
+          <div className="mx-auto inline-flex h-12 w-12 items-center justify-center rounded-2xl border border-[var(--accent-border)] bg-[var(--accent-soft)] text-[var(--accent)] transition-transform duration-200 group-hover:scale-110 sm:h-14 sm:w-14">
+            <BookOpen className="h-6 w-6 sm:h-7 sm:w-7" aria-hidden="true" />
           </div>
-          <h2 className="mt-4 font-serif text-3xl font-medium text-[var(--text-primary)]">
+          <h2 className="mt-4 font-serif text-xl font-medium text-[var(--text-primary)] sm:text-3xl">
             No approved resources match these filters yet
           </h2>
-          <p className="mx-auto mt-3 max-w-lg text-sm leading-relaxed text-[var(--text-secondary)]">
-            BTech Corner displays only verified student submissions that have passed moderation
-            review. Reset filters or submit the first verified material for this subject.
+          <p className="mx-auto mt-2 max-w-lg text-sm leading-relaxed text-[var(--text-secondary)] sm:mt-3">
+            Reset filters or submit the first verified material for this subject.
           </p>
-          <div className="mt-7 flex flex-wrap justify-center gap-3">
+          <div className="mt-5 flex flex-wrap justify-center gap-2.5 sm:mt-7 sm:gap-3">
             <button
               type="button"
               onClick={clearFilters}
-              className="inline-flex h-10 items-center rounded-full border border-[var(--glass-stroke)] bg-[var(--glass-surface-strong)] px-5 text-xs font-semibold tracking-wider uppercase text-[var(--text-primary)] backdrop-blur-md transition-all duration-200 hover:-translate-y-0.5 hover:border-[var(--accent)] active:scale-[0.965]"
+              className="inline-flex h-11 items-center rounded-full border border-[var(--glass-stroke)] bg-[var(--glass-surface-strong)] px-5 text-xs font-semibold tracking-wider uppercase text-[var(--text-primary)] backdrop-blur-md transition-all duration-200 hover:-translate-y-0.5 hover:border-[var(--accent)] active:scale-[0.965] sm:h-10"
             >
               Clear Filters
             </button>
             <Link
               href={studentContext ? '/dashboard/upload' : '/register'}
-              className="inline-flex h-10 items-center rounded-full bg-gradient-to-r from-[var(--accent)] to-[var(--accent-secondary)] px-5 text-xs font-semibold tracking-wider uppercase text-[var(--accent-foreground)] shadow-[0_8px_20px_-6px_var(--accent-glow)] transition-all duration-200 hover:-translate-y-0.5 active:scale-[0.965]"
+              className="inline-flex h-11 items-center rounded-full bg-gradient-to-r from-[var(--accent)] to-[var(--accent-secondary)] px-5 text-xs font-semibold tracking-wider uppercase text-[var(--accent-foreground)] shadow-[0_8px_20px_-6px_var(--accent-glow)] transition-all duration-200 hover:-translate-y-0.5 active:scale-[0.965] sm:h-10"
             >
               Submit a Resource
             </Link>
           </div>
         </PopIn>
       ) : (
-        <div className="space-y-8">
+        <div className="space-y-6 sm:space-y-8">
           <div
             className={cn(
-              'grid grid-cols-1 gap-6 transition-opacity duration-200 md:grid-cols-2 lg:grid-cols-3',
+              'grid grid-cols-1 gap-4 transition-opacity duration-200 md:grid-cols-2 md:gap-6 lg:grid-cols-3',
               loading && 'opacity-65',
             )}
           >
@@ -936,26 +980,26 @@ export function ResourceLibraryBrowser({
                     </div>
                   )}
 
-                  <div className="p-6">
-                    <div className="flex flex-wrap items-center justify-between gap-2 font-mono text-[10px] tracking-[0.14em] uppercase">
+                  <div className="p-4 sm:p-6">
+                    <div className="flex flex-wrap items-center justify-between gap-2 font-mono text-xs tracking-[0.08em] uppercase sm:text-[10px] sm:tracking-[0.14em]">
                       <span className="text-[var(--accent)]">{item.categoryName}</span>
                       <span className="text-[var(--text-muted)]">
                         {item.branchShortName} · {item.semesterLabel}
                       </span>
                     </div>
 
-                    <Link href={`/resources/${item.id}`} className="mt-3 block">
-                      <h3 className="font-serif text-xl font-medium leading-snug text-[var(--text-primary)] transition-colors group-hover:text-[var(--accent)]">
+                    <Link href={`/resources/${item.id}`} className="mt-2 block sm:mt-3">
+                      <h3 className="font-serif text-[17px] leading-snug font-medium text-[var(--text-primary)] transition-colors group-hover:text-[var(--accent)] sm:text-xl">
                         {item.title}
                       </h3>
                     </Link>
 
-                    <p className="mt-2 line-clamp-2 text-xs leading-relaxed text-[var(--text-secondary)]">
+                    <p className="mt-1.5 line-clamp-2 text-sm leading-relaxed text-[var(--text-secondary)] sm:mt-2 sm:text-xs">
                       {item.description}
                     </p>
 
-                    <div className="mt-3 flex flex-wrap items-center gap-2">
-                      <span className="font-mono text-[11px] text-[var(--text-primary)]">
+                    <div className="mt-2.5 flex flex-wrap items-center gap-2 sm:mt-3">
+                      <span className="font-mono text-xs text-[var(--text-primary)] sm:text-[11px]">
                         {item.subjectName}
                         {item.unitLabel ? ` · ${item.unitLabel}` : ''}
                       </span>
@@ -975,14 +1019,14 @@ export function ResourceLibraryBrowser({
                   </div>
                 </div>
 
-                <div className="border-t border-[var(--glass-stroke)] bg-[var(--glass-surface-subtle)] px-6 py-4">
-                  <div className="flex items-center justify-between text-xs text-[var(--text-secondary)]">
+                <div className="border-t border-[var(--glass-stroke)] bg-[var(--glass-surface-subtle)] px-4 py-3 sm:px-6 sm:py-4">
+                  <div className="flex items-center justify-between gap-2 text-xs text-[var(--text-secondary)]">
                     {item.uploaderId && item.showIdentity ? (
                       <Link
                         href={`/contributors/${item.uploaderId}`}
-                        className="inline-flex items-center gap-1 font-medium text-[var(--text-primary)] hover:text-[var(--accent)] hover:underline"
+                        className="inline-flex min-w-0 items-center gap-1 font-medium text-[var(--text-primary)] hover:text-[var(--accent)] hover:underline"
                       >
-                        <span>By {item.contributorName}</span>
+                        <span className="truncate">By {item.contributorName}</span>
                         <IdentityBadge
                           isSuperAdmin={item.uploaderIsVerifiedSuperAdmin}
                           isCollegeRep={item.uploaderIsVerifiedRep}
@@ -990,15 +1034,15 @@ export function ResourceLibraryBrowser({
                         />
                       </Link>
                     ) : (
-                      <span className="font-medium text-[var(--text-secondary)]">
+                      <span className="truncate font-medium text-[var(--text-secondary)]">
                         By {item.contributorName}
                       </span>
                     )}
-                    <span className="font-mono text-[10px]">{formatDate(item.createdAt)}</span>
+                    <span className="shrink-0 font-mono text-xs sm:text-[10px]">{formatDate(item.createdAt)}</span>
                   </div>
 
-                  <div className="mt-3 flex items-center justify-between">
-                    <div className="flex items-center gap-4 font-mono text-[11px] text-[var(--text-secondary)]">
+                  <div className="mt-2.5 flex items-center justify-between sm:mt-3">
+                    <div className="flex items-center gap-4 font-mono text-xs text-[var(--text-secondary)] sm:text-[11px]">
                       <span className="inline-flex items-center gap-1">
                         <Download className="h-3.5 w-3.5 text-[var(--accent)]" aria-hidden="true" />
                         {item.downloadCount}
@@ -1011,7 +1055,7 @@ export function ResourceLibraryBrowser({
 
                     <Link
                       href={`/resources/${item.id}`}
-                      className="inline-flex items-center gap-1 font-mono text-[11px] font-semibold uppercase text-[var(--accent)]"
+                      className="inline-flex min-h-8 items-center gap-1 font-mono text-xs font-semibold uppercase text-[var(--accent)] sm:text-[11px]"
                     >
                       <span>{item.allowDownload ? 'Open' : 'Preview'}</span>
                       <ArrowUpRight
