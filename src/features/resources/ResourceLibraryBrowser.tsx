@@ -10,6 +10,7 @@ import {
   BookOpen,
   Building2,
   ChevronDown,
+  ChevronUp,
   Download,
   Filter,
   Globe2,
@@ -57,6 +58,24 @@ interface ResourceLibraryBrowserProps {
   } | null;
 }
 
+const INITIAL_PREVIEW_LIMIT = 3;
+const EXPANDED_PAGE_LIMIT = 60;
+
+function hasActiveFilterCriteria(filters: ResourceLibraryFilters): boolean {
+  return Boolean(
+    filters.q.trim() ||
+      filters.universityId ||
+      filters.branchId ||
+      filters.semesterId ||
+      filters.categoryId ||
+      filters.academicYear ||
+      filters.resourceType ||
+      filters.subject.trim() ||
+      filters.dateWindow !== 'all' ||
+      filters.sort !== 'latest',
+  );
+}
+
 function formatDate(iso: string): string {
   try {
     return new Intl.DateTimeFormat('en-IN', {
@@ -89,6 +108,12 @@ export function ResourceLibraryBrowser({
   const [fetchError, setFetchError] = useState<string | null>(initialError);
   const [loading, setLoading] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
+  const [loadingExpand, setLoadingExpand] = useState(false);
+  const [isExpanded, setIsExpanded] = useState(
+    () =>
+      hasActiveFilterCriteria(initialFilters) ||
+      initialResources.length > INITIAL_PREVIEW_LIMIT,
+  );
   const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
 
   const [q, setQ] = useState(initialFilters.q);
@@ -105,6 +130,8 @@ export function ResourceLibraryBrowser({
 
   const abortRef = useRef<AbortController | null>(null);
   const debounceInitializedRef = useRef(false);
+  const resultsHeaderRef = useRef<HTMLDivElement | null>(null);
+  const prevTextQueryRef = useRef(`${initialFilters.q}\0${initialFilters.subject}`);
 
   const availableBranches = useMemo(
     () =>
@@ -141,12 +168,43 @@ export function ResourceLibraryBrowser({
     dateWindow,
   ]);
 
+  const activeFiltersApplied = useMemo(
+    () =>
+      hasActiveFilterCriteria({
+        q,
+        collegeId,
+        universityId,
+        branchId,
+        semesterId,
+        categoryId,
+        academicYear,
+        resourceType,
+        subject,
+        dateWindow,
+        sort,
+      }),
+    [
+      q,
+      collegeId,
+      universityId,
+      branchId,
+      semesterId,
+      categoryId,
+      academicYear,
+      resourceType,
+      subject,
+      dateWindow,
+      sort,
+    ],
+  );
+
   const buildSearchParams = useCallback(
     (
       filters: ResourceLibraryFilters,
       includePagination = false,
       offset = 0,
       targetScope: 'college' | 'all' = scope,
+      limitOverride?: number,
     ) => {
       const params = new URLSearchParams();
       if (targetScope === 'all') params.set('scope', 'all');
@@ -162,7 +220,8 @@ export function ResourceLibraryBrowser({
       if (filters.dateWindow !== 'all') params.set('dateWindow', filters.dateWindow);
       if (filters.sort !== 'latest') params.set('sort', filters.sort);
       if (includePagination) {
-        params.set('limit', '24');
+        const resolvedLimit = limitOverride ?? EXPANDED_PAGE_LIMIT;
+        params.set('limit', String(resolvedLimit));
         params.set('offset', String(offset));
         if (filters.sort === 'latest') params.set('sort', 'latest');
       }
@@ -185,7 +244,13 @@ export function ResourceLibraryBrowser({
   const fetchFiltered = useCallback(
     async (
       overrides?: Partial<ResourceLibraryFilters>,
-      options: { append?: boolean; offset?: number; nextScope?: 'college' | 'all' } = {},
+      options: {
+        append?: boolean;
+        offset?: number;
+        nextScope?: 'college' | 'all';
+        expanded?: boolean;
+        isExpanding?: boolean;
+      } = {},
     ) => {
       const resolvedScope = options.nextScope ?? scope;
       const next: ResourceLibraryFilters = {
@@ -205,12 +270,22 @@ export function ResourceLibraryBrowser({
 
       const append = Boolean(options.append);
       const offset = options.offset ?? 0;
+      const nextHasFilters = hasActiveFilterCriteria(next);
+      const shouldExpand =
+        typeof options.expanded === 'boolean'
+          ? options.expanded
+          : nextHasFilters;
+      const requestLimit = shouldExpand || nextHasFilters ? EXPANDED_PAGE_LIMIT : INITIAL_PREVIEW_LIMIT;
 
       if (!append) {
         syncBrowserUrl(next, resolvedScope);
         abortRef.current?.abort();
         abortRef.current = new AbortController();
-        setLoading(true);
+        if (options.isExpanding) {
+          setLoadingExpand(true);
+        } else {
+          setLoading(true);
+        }
       } else {
         setLoadingMore(true);
       }
@@ -222,13 +297,15 @@ export function ResourceLibraryBrowser({
         setResources([]);
         setTotalCount(0);
         setHasMore(false);
+        setIsExpanded(false);
         setLoading(false);
         setLoadingMore(false);
+        setLoadingExpand(false);
         return;
       }
 
       try {
-        const apiParams = buildSearchParams(next, true, offset, resolvedScope);
+        const apiParams = buildSearchParams(next, true, offset, resolvedScope, requestLimit);
         const res = await fetch(`/api/resources?${apiParams.toString()}`, {
           cache: 'no-store',
           signal: !append ? abortRef.current?.signal : undefined,
@@ -269,6 +346,9 @@ export function ResourceLibraryBrowser({
         });
         setTotalCount(typeof json.totalCount === 'number' ? json.totalCount : fetched.length);
         setHasMore(Boolean(json.hasMore));
+        if (!append) {
+          setIsExpanded(Boolean(options.expanded ?? nextHasFilters));
+        }
       } catch (err) {
         if (err instanceof DOMException && err.name === 'AbortError') {
           return;
@@ -277,6 +357,7 @@ export function ResourceLibraryBrowser({
       } finally {
         setLoading(false);
         setLoadingMore(false);
+        setLoadingExpand(false);
       }
     },
     [
@@ -299,12 +380,18 @@ export function ResourceLibraryBrowser({
     ],
   );
 
-  // Debounced live search when typing in `q` or `subject`
+  // Debounced live search when typing in `q` or `subject` (clearing restores default 3-resource view)
   useEffect(() => {
+    const signature = `${q}\0${subject}`;
     if (!debounceInitializedRef.current) {
       debounceInitializedRef.current = true;
+      prevTextQueryRef.current = signature;
       return;
     }
+    if (prevTextQueryRef.current === signature) {
+      return;
+    }
+    prevTextQueryRef.current = signature;
 
     const timer = window.setTimeout(() => {
       void fetchFiltered();
@@ -318,6 +405,18 @@ export function ResourceLibraryBrowser({
   const handleSearchSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     void fetchFiltered();
+  };
+
+  const handleViewAllResources = () => {
+    void fetchFiltered(undefined, { expanded: true, isExpanding: true });
+  };
+
+  const handleShowLess = () => {
+    abortRef.current?.abort();
+    setIsExpanded(false);
+    setResources((prev) => prev.slice(0, INITIAL_PREVIEW_LIMIT));
+    setHasMore(totalCount > INITIAL_PREVIEW_LIMIT);
+    resultsHeaderRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   };
 
   const clearFilters = () => {
@@ -336,6 +435,7 @@ export function ResourceLibraryBrowser({
       dateWindow: 'all',
       sort: 'latest',
     };
+    prevTextQueryRef.current = '\0';
     setQ('');
     setCollegeId(defaultCollegeId);
     setUniversityId('');
@@ -347,7 +447,8 @@ export function ResourceLibraryBrowser({
     setSubject('');
     setDateWindow('all');
     setSort('latest');
-    void fetchFiltered(empty, { nextScope: scope });
+    setIsExpanded(false);
+    void fetchFiltered(empty, { nextScope: scope, expanded: false });
   };
 
   const handleScopeSwitch = (nextScope: 'college' | 'all') => {
@@ -358,9 +459,10 @@ export function ResourceLibraryBrowser({
     setCollegeId(nextCollegeId);
     setUniversityId('');
     setBranchId('');
+    setIsExpanded(false);
     void fetchFiltered(
       { collegeId: nextCollegeId, universityId: '', branchId: '' },
-      { nextScope },
+      { nextScope, expanded: false },
     );
   };
 
@@ -765,7 +867,10 @@ export function ResourceLibraryBrowser({
       )}
 
       {/* Results Header */}
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--glass-stroke)] pb-4">
+      <div
+        ref={resultsHeaderRef}
+        className="flex scroll-mt-24 flex-wrap items-center justify-between gap-3 border-b border-[var(--glass-stroke)] pb-4"
+      >
         <p className="font-mono text-xs tracking-wider uppercase text-[var(--text-secondary)]">
           Showing {resources.length} of {totalCount} Approved{' '}
           {totalCount === 1 ? 'Resource' : 'Resources'}
@@ -943,17 +1048,58 @@ export function ResourceLibraryBrowser({
             ))}
           </div>
 
-          {hasMore && (
+          {!activeFiltersApplied && !isExpanded && totalCount > INITIAL_PREVIEW_LIMIT && (
             <div className="flex justify-center pt-2">
               <button
                 type="button"
-                disabled={loadingMore}
-                onClick={() => void fetchFiltered(undefined, { append: true, offset: resources.length })}
-                className="inline-flex h-11 items-center gap-2 rounded-full border border-[var(--glass-stroke)] bg-[var(--glass-surface-strong)] px-7 text-xs font-semibold tracking-wider uppercase text-[var(--text-primary)] backdrop-blur-md transition-all hover:-translate-y-0.5 hover:border-[var(--accent)] disabled:opacity-60"
+                disabled={loadingExpand}
+                onClick={handleViewAllResources}
+                className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-full border border-white/25 bg-[linear-gradient(135deg,var(--accent)_0%,var(--accent-secondary)_100%)] px-8 text-xs font-semibold tracking-wider uppercase text-[var(--accent-foreground)] shadow-[inset_0_1px_1px_rgba(255,255,255,0.42),0_10px_24px_-8px_var(--accent-border)] transition-all duration-200 hover:-translate-y-0.5 hover:shadow-[inset_0_1px_1px_rgba(255,255,255,0.58),0_14px_28px_-8px_var(--accent-glow)] active:scale-[0.965] disabled:opacity-65 sm:w-auto"
               >
-                {loadingMore && <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />}
-                <span>{loadingMore ? 'Loading More...' : 'Load More Resources'}</span>
+                {loadingExpand ? (
+                  <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                ) : (
+                  <ChevronDown className="h-4 w-4" aria-hidden="true" />
+                )}
+                <span>
+                  {loadingExpand
+                    ? 'Loading All Resources...'
+                    : `View All Resources (${totalCount})`}
+                </span>
               </button>
+            </div>
+          )}
+
+          {(activeFiltersApplied || isExpanded) && (
+            <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
+              {hasMore && (
+                <button
+                  type="button"
+                  disabled={loadingMore}
+                  onClick={() =>
+                    void fetchFiltered(undefined, {
+                      append: true,
+                      offset: resources.length,
+                      expanded: true,
+                    })
+                  }
+                  className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-full border border-[var(--glass-stroke)] bg-[var(--glass-surface-strong)] px-7 text-xs font-semibold tracking-wider uppercase text-[var(--text-primary)] backdrop-blur-md transition-all hover:-translate-y-0.5 hover:border-[var(--accent)] disabled:opacity-60 sm:w-auto"
+                >
+                  {loadingMore && <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />}
+                  <span>{loadingMore ? 'Loading More...' : 'Load More Resources'}</span>
+                </button>
+              )}
+
+              {!activeFiltersApplied && isExpanded && totalCount > INITIAL_PREVIEW_LIMIT && (
+                <button
+                  type="button"
+                  onClick={handleShowLess}
+                  className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-full border border-[var(--glass-stroke)] bg-[var(--glass-surface-strong)] px-7 text-xs font-semibold tracking-wider uppercase text-[var(--text-primary)] backdrop-blur-md transition-all hover:-translate-y-0.5 hover:border-[var(--accent)] active:scale-[0.965] sm:w-auto"
+                >
+                  <ChevronUp className="h-4 w-4" aria-hidden="true" />
+                  <span>Show Less</span>
+                </button>
+              )}
             </div>
           )}
         </div>

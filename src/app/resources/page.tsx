@@ -100,13 +100,30 @@ export default async function ResourcesPage({ searchParams }: ResourcesPageProps
     sort,
   };
 
+  const hasInitialActiveFilters = Boolean(
+    initialFilters.q.trim() ||
+      initialFilters.universityId ||
+      initialFilters.branchId ||
+      initialFilters.semesterId ||
+      initialFilters.subject.trim() ||
+      initialFilters.categoryId ||
+      initialFilters.academicYear ||
+      initialFilters.resourceType ||
+      initialFilters.dateWindow !== 'all' ||
+      initialFilters.sort !== 'latest',
+  );
+
+  // Initially show only the 3 newest approved resources on the Study Hub landing view.
+  // Deep-linked searches or filters query up to 60 matching entries across all approved resources.
+  const initialLimit = hasInitialActiveFilters ? 60 : 3;
+
   // Avoid fetching random college resources if student's college is missing/unverified in My College mode
   const initialResult =
     initialScope === 'college' && !hasVerifiedOrMatchedCollege
-      ? { items: [], totalCount: 0, limit: 24, offset: 0, hasMore: false, error: null }
+      ? { items: [], totalCount: 0, limit: initialLimit, offset: 0, hasMore: false, error: null }
       : await queryLibraryResourcesPaginated(ctx, {
           ...initialFilters,
-          limit: 24,
+          limit: initialLimit,
           offset: 0,
         });
 
