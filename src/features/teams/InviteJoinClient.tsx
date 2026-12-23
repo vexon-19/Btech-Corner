@@ -39,7 +39,7 @@ export function InviteJoinClient({
     return (
       <div className="mx-auto max-w-2xl px-5 py-16">
         <div className="liquid-panel p-8 text-center">
-          <p className="font-mono text-xs uppercase text-amber-600">Migration Required</p>
+          <p className="font-mono text-xs uppercase text-amber-600 dark:text-amber-400">Migration Required</p>
           <h1 className="mt-2 font-serif text-2xl text-[var(--text-primary)]">
             Run 0013_teams_and_projects_module.sql first
           </h1>

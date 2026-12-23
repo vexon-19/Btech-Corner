@@ -228,7 +228,7 @@ export function NotificationsPageClient({
         <div
           role="status"
           aria-live="polite"
-          className="fixed bottom-6 left-1/2 z-50 flex -translate-x-1/2 items-center gap-3 rounded-full border border-[var(--glass-stroke-accent)] bg-slate-950/92 px-4 py-2.5 text-xs font-medium text-white shadow-xl backdrop-blur-xl"
+          className="fixed bottom-6 left-1/2 z-50 flex max-w-[calc(100vw-1.5rem)] -translate-x-1/2 items-center gap-3 rounded-full border border-[var(--glass-stroke-accent)] bg-slate-950/92 px-4 py-2.5 text-xs font-medium text-white shadow-xl backdrop-blur-xl"
         >
           <span>{toast.text}</span>
           {toast.ids && toast.ids.length > 0 && (
@@ -338,7 +338,7 @@ export function NotificationsPageClient({
           type="button"
           disabled={saving}
           onClick={() => void handleSavePrefs()}
-          className="inline-flex h-10 w-full items-center justify-center gap-2 rounded-full bg-[var(--accent)] text-xs font-semibold text-white transition-opacity hover:opacity-95 disabled:opacity-50"
+          className="inline-flex h-10 w-full items-center justify-center gap-2 rounded-full bg-[var(--accent)] text-xs font-semibold text-[var(--accent-foreground)] transition-opacity hover:opacity-95 disabled:opacity-50"
         >
           <Save className="h-3.5 w-3.5" aria-hidden="true" />
           {saving ? 'Saving...' : 'Save Preferences'}

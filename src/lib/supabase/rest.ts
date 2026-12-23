@@ -164,6 +164,7 @@ export async function supabaseAuthRequest<T>(
     body?: unknown;
     accessToken?: string;
     useServiceRole?: boolean;
+    timeoutMs?: number;
   } = {},
 ): Promise<SupabaseRestResult<T>> {
   const cfg = getSupabaseConfig();
@@ -206,12 +207,20 @@ export async function supabaseAuthRequest<T>(
     headers.Authorization = `Bearer ${key}`;
   }
 
+  const timeoutMs =
+    typeof options.timeoutMs === 'number' && Number.isFinite(options.timeoutMs)
+      ? Math.max(500, Math.min(20_000, Math.trunc(options.timeoutMs)))
+      : DEFAULT_REST_TIMEOUT_MS;
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+
   try {
     const res = await fetch(`${cfg.url}/auth/v1${path}`, {
       method: options.method ?? 'GET',
       headers,
       body: options.body !== undefined ? JSON.stringify(options.body) : undefined,
       cache: 'no-store',
+      signal: controller.signal,
     });
 
     const { payload, rawText } = await safeParseResponse(res);
@@ -253,13 +262,21 @@ export async function supabaseAuthRequest<T>(
       status: res.status,
     };
   } catch (err) {
-    const caught = formatCaughtError(err);
+    const isTimeout = err instanceof Error && err.name === 'AbortError';
+    const caught = isTimeout
+      ? {
+          code: 'AUTH_TIMEOUT',
+          message: `Authentication request timed out after ${timeoutMs}ms`,
+          details: null,
+        }
+      : formatCaughtError(err);
     if (process.env.NODE_ENV === 'development') {
       console.error(
         `[BTech Corner Supabase Auth Network Error] ${JSON.stringify({
           endpoint: extractSafeTarget(path),
           method: options.method ?? 'GET',
           code: caught.code ?? 'NETWORK_ERROR',
+          timeoutMs,
           message: caught.message,
           details: caught.details,
         })}`,
@@ -267,12 +284,16 @@ export async function supabaseAuthRequest<T>(
     }
     return {
       data: null,
-      error: 'Unable to reach authentication service.',
+      error: isTimeout
+        ? 'Authentication service took too long to respond. Please retry.'
+        : 'Unable to reach authentication service.',
       code: caught.code ?? 'NETWORK_ERROR',
       details: caught.details,
       hint: null,
-      status: 502,
+      status: isTimeout ? 504 : 502,
     };
+  } finally {
+    clearTimeout(timer);
   }
 }
 
@@ -368,6 +389,56 @@ function computeRetryDelayMs(attempt: number, baseDelayMs: number): number {
 
 function sleepMs(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+export async function fetchAllSupabaseRows<T>(
+  basePathWithQuery: string,
+  options: {
+    useServiceRole?: boolean;
+    accessToken?: string;
+    pageSize?: number;
+    maxPages?: number;
+    expectedErrorCodes?: string[];
+  } = {},
+): Promise<SupabaseRestResult<T[]>> {
+  const pageSize = Math.max(50, Math.min(1000, Math.trunc(options.pageSize ?? 1000)));
+  const maxPages = Math.max(1, Math.min(20, Math.trunc(options.maxPages ?? 10)));
+  const sep = basePathWithQuery.includes('?') ? '&' : '?';
+  const rows: T[] = [];
+
+  for (let page = 0; page < maxPages; page += 1) {
+    const offset = page * pageSize;
+    const res = await supabaseRestRequest<T[]>(
+      `${basePathWithQuery}${sep}limit=${pageSize}&offset=${offset}`,
+      {
+        useServiceRole: options.useServiceRole,
+        accessToken: options.accessToken,
+        expectedErrorCodes: options.expectedErrorCodes,
+      },
+    );
+    if (res.error) {
+      return {
+        data: rows.length > 0 ? rows : null,
+        error: res.error,
+        code: res.code,
+        details: res.details,
+        hint: res.hint,
+        status: res.status,
+      };
+    }
+    const chunk = res.data ?? [];
+    rows.push(...chunk);
+    if (chunk.length < pageSize) break;
+  }
+
+  return {
+    data: rows,
+    error: null,
+    code: null,
+    details: null,
+    hint: null,
+    status: 200,
+  };
 }
 
 export async function supabaseRestRequest<T>(

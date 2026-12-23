@@ -4,16 +4,9 @@ import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { ShieldCheck } from 'lucide-react';
 import { AUTH_SESSION_UPDATED_EVENT } from '@/lib/auth-events';
+import { fetchClientAuthMe } from '@/lib/client-auth-me';
 import { isAdminRole } from '@/lib/roles';
 import { cn } from '@/lib/utils';
-import type { UserRole } from '@/types/auth';
-
-interface AuthMeSummary {
-  isAuthenticated?: boolean;
-  user?: {
-    role?: UserRole;
-  };
-}
 
 interface AdminPortalButtonProps {
   variant?: 'footer' | 'navbar' | 'mobile';
@@ -36,17 +29,11 @@ export function AdminPortalButton({
     let active = true;
 
     const checkRole = () => {
-      fetch('/api/auth/me', { cache: 'no-store' })
-        .then(async (res) => {
-          if (!active || !res.ok) return;
-          const data = (await res.json()) as AuthMeSummary;
-          if (active) {
-            setResolvedIsAdmin(Boolean(data.isAuthenticated && isAdminRole(data.user?.role)));
-          }
-        })
-        .catch(() => {
-          // Keep default /admin/login destination on network fallback
-        });
+      void fetchClientAuthMe().then((data) => {
+        if (active && data) {
+          setResolvedIsAdmin(Boolean(data.isAuthenticated && isAdminRole(data.user?.role)));
+        }
+      });
     };
 
     checkRole();

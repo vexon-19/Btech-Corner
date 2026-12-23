@@ -193,10 +193,10 @@ export function ProfileAvatarMenu({
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={prefersReduced ? { opacity: 0 } : { opacity: 0, y: 6, scale: 0.95 }}
             transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
-            className="liquid-glass-strong fixed inset-x-3 top-[max(4.75rem,calc(env(safe-area-inset-top)+4.25rem))] z-50 origin-top overflow-hidden rounded-2xl border-[var(--glass-stroke-accent)] shadow-[var(--glass-highlight),var(--glass-shadow-hover)] sm:absolute sm:inset-x-auto sm:top-auto sm:right-0 sm:mt-3 sm:w-[290px] sm:origin-top-right"
+            className="liquid-glass-strong fixed inset-x-3 top-[max(4.75rem,calc(env(safe-area-inset-top)+4.25rem))] z-50 origin-top rounded-2xl border-[var(--glass-stroke-accent)] shadow-[var(--glass-highlight),var(--glass-shadow-hover)] sm:absolute sm:inset-x-auto sm:top-auto sm:right-0 sm:mt-3 sm:w-[290px] sm:origin-top-right"
           >
             {/* Identity Card */}
-            <div className="border-b border-[var(--glass-stroke)] bg-[var(--glass-surface-subtle)] p-4">
+            <div className="rounded-t-2xl border-b border-[var(--glass-stroke)] bg-[var(--glass-surface-subtle)] p-4">
               <div className="flex items-center gap-3">
                 <UserAvatar name={user.fullName} avatarUrl={user.avatarUrl} size="md" />
                 <div className="min-w-0 flex-1">

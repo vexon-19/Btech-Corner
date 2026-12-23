@@ -70,9 +70,23 @@ export async function GET(request: Request) {
       );
     }
 
+    if (convRes.error) {
+      return NextResponse.json(
+        { error: 'Could not load this conversation right now. Please try again.' },
+        { status: 502 },
+      );
+    }
+
     const conv = convRes.data?.[0];
     if (!conv) {
       return NextResponse.json({ error: 'Conversation not found.' }, { status: 404 });
+    }
+
+    if (msgRes.error && msgRes.code !== '42P01' && msgRes.code !== 'PGRST205') {
+      return NextResponse.json(
+        { error: 'Could not load messages for this conversation. Please try again.' },
+        { status: 502 },
+      );
     }
 
     const messages: ShreeChatMessage[] = (msgRes.data ?? []).map((m) => ({
@@ -106,6 +120,13 @@ export async function GET(request: Request) {
 
   if (listRes.code === '42P01' || listRes.code === 'PGRST205') {
     return NextResponse.json({ conversations: [], schemaPending: true });
+  }
+
+  if (listRes.error) {
+    return NextResponse.json(
+      { error: 'Could not load saved SHREE conversations. Please retry.' },
+      { status: 502 },
+    );
   }
 
   const conversations: ShreeConversationSummary[] = (listRes.data ?? []).map((row) => ({

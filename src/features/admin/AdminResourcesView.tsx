@@ -629,15 +629,15 @@ export function AdminResourcesView({
               </div>
 
               <div className="flex flex-wrap items-center gap-2 lg:max-w-[300px] lg:justify-end">
-                <a
-                  href={`/api/resources/${encodeURIComponent(item.id)}/file?mode=preview`}
+                <Link
+                  href={`/resources/${encodeURIComponent(item.id)}`}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="inline-flex items-center gap-1.5 rounded-full border border-[var(--glass-stroke)] bg-[var(--glass-surface-subtle)] px-3 py-1.5 text-xs font-medium text-[var(--text-primary)] hover:border-[var(--accent-border)]"
                 >
                   <FileText className="h-3.5 w-3.5" aria-hidden="true" />
                   <span>Preview File</span>
-                </a>
+                </Link>
                 <Link
                   href={`/resources/${encodeURIComponent(item.id)}`}
                   target="_blank"

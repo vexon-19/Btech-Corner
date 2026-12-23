@@ -358,7 +358,7 @@ export function NotificationBell() {
               <div
                 role="status"
                 aria-live="polite"
-                className="fixed bottom-[max(1rem,env(safe-area-inset-bottom))] left-1/2 z-[70] flex w-[calc(100vw-1.5rem)] max-w-md -translate-x-1/2 items-center justify-between gap-3 rounded-2xl border border-[var(--glass-stroke-accent)] bg-slate-950/92 px-4 py-2.5 text-xs font-medium text-white shadow-xl backdrop-blur-xl sm:bottom-6 sm:w-auto sm:rounded-full"
+                className="fixed bottom-24 left-1/2 z-[70] flex w-[calc(100vw-1.5rem)] max-w-md -translate-x-1/2 items-center justify-between gap-3 rounded-2xl border border-[var(--glass-stroke-accent)] bg-slate-950/92 px-4 py-2.5 text-xs font-medium text-white shadow-xl backdrop-blur-xl sm:bottom-6 sm:w-auto sm:rounded-full"
               >
                 <span>{undoToast.text}</span>
                 {undoToast.ids && undoToast.ids.length > 0 && (

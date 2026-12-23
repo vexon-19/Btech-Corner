@@ -103,7 +103,7 @@ export default function RootLayout({
         <ThemeProvider>
           <MotionRoot>
             <AnimatedBackground videoSources={backgroundVideos} />
-            <div className="relative z-0 flex min-h-screen flex-col">
+            <div className="relative flex min-h-screen flex-col">
               <SiteHeader />
               <main id="main-content" className="flex-1">
                 {children}

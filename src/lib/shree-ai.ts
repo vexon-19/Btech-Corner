@@ -49,14 +49,20 @@ export function resolveShreeProvider(): ShreeProviderResolution {
     process.env.GEMINI_API_KEY?.trim() ||
     process.env.GOOGLE_AI_API_KEY?.trim() ||
     process.env.GOOGLE_GENERATIVE_AI_API_KEY?.trim() ||
-    (explicitProvider !== 'openai' && process.env.AI_PROVIDER_API_KEY?.trim()?.startsWith('AIza')
+    (explicitProvider !== 'openai' &&
+    process.env.AI_PROVIDER_API_KEY?.trim() &&
+    (process.env.AI_PROVIDER_API_KEY.trim().startsWith('AIza') ||
+      process.env.AI_PROVIDER_API_KEY.trim().startsWith('AQ.'))
       ? process.env.AI_PROVIDER_API_KEY.trim()
       : '');
 
   const groqKey = process.env.GROQ_API_KEY?.trim() || '';
   const openAiKey =
     process.env.OPENAI_API_KEY?.trim() ||
-    (explicitProvider === 'openai' || (process.env.AI_PROVIDER_API_KEY && !process.env.AI_PROVIDER_API_KEY.trim().startsWith('AIza'))
+    (explicitProvider === 'openai' ||
+    (process.env.AI_PROVIDER_API_KEY &&
+      !process.env.AI_PROVIDER_API_KEY.trim().startsWith('AIza') &&
+      !process.env.AI_PROVIDER_API_KEY.trim().startsWith('AQ.'))
       ? process.env.AI_PROVIDER_API_KEY?.trim() || ''
       : '');
 
@@ -297,7 +303,7 @@ export async function streamShreeResponse(params: {
   messages: { role: 'user' | 'assistant'; content: string }[];
   abortSignal?: AbortSignal;
   callbacks: ShreeStreamCallbacks;
-}): Promise<{ fullText: string; finishReason: string | null }> {
+}): Promise<{ fullText: string; finishReason: string | null; usedModel: string }> {
   const { provider, systemPrompt, messages, abortSignal, callbacks } = params;
   if (!provider.configured || !provider.apiKey || !provider.baseUrl) {
     throw new ShreeProviderError('AI_UNCONFIGURED', 503, 'AI API key is not configured.');
@@ -320,6 +326,7 @@ export async function streamShreeResponse(params: {
     model: provider.modelName,
     systemPrompt,
     messages,
+    abortSignal,
     onDelta: callbacks.onDelta,
   });
 }
@@ -327,18 +334,73 @@ export async function streamShreeResponse(params: {
 export class ShreeProviderError extends Error {
   code: string;
   status: number;
+  upstreamStatus?: number;
+  attemptedModel?: string;
 
-  constructor(code: string, status: number, message: string) {
+  constructor(
+    code: string,
+    status: number,
+    message: string,
+    meta?: { upstreamStatus?: number; attemptedModel?: string },
+  ) {
     super(message);
     this.name = 'ShreeProviderError';
     this.code = code;
     this.status = status;
+    this.upstreamStatus = meta?.upstreamStatus;
+    this.attemptedModel = meta?.attemptedModel;
   }
 }
 
-function redactKeyFromText(text: string, apiKey: string): string {
+export function redactKeyFromText(text: string, apiKey: string | null | undefined): string {
   if (!apiKey) return text;
   return text.split(apiKey).join('[REDACTED]');
+}
+
+function isRetryableGeminiError(err: unknown): boolean {
+  if (err instanceof ApiError) {
+    return (
+      err.status === 404 ||
+      err.status === 429 ||
+      err.status === 500 ||
+      err.status === 502 ||
+      err.status === 503 ||
+      err.status === 504
+    );
+  }
+  if (err instanceof Error) {
+    if (err.name === 'AbortError' || err.name === 'TimeoutError') return false;
+    const msg = err.message.toLowerCase();
+    return (
+      msg.includes('fetch failed') ||
+      msg.includes('econnreset') ||
+      msg.includes('etimedout') ||
+      msg.includes('socket') ||
+      msg.includes('network') ||
+      msg.includes('overloaded') ||
+      msg.includes('unavailable')
+    );
+  }
+  return false;
+}
+
+async function delayMs(ms: number, signal?: AbortSignal): Promise<void> {
+  if (ms <= 0) return;
+  await new Promise<void>((resolve, reject) => {
+    if (signal?.aborted) {
+      reject(signal.reason ?? new Error('Aborted'));
+      return;
+    }
+    const timer = setTimeout(() => {
+      signal?.removeEventListener('abort', onAbort);
+      resolve();
+    }, ms);
+    const onAbort = () => {
+      clearTimeout(timer);
+      reject(signal?.reason ?? new Error('Aborted'));
+    };
+    signal?.addEventListener('abort', onAbort, { once: true });
+  });
 }
 
 async function streamGeminiWithSdk(params: {
@@ -348,7 +410,7 @@ async function streamGeminiWithSdk(params: {
   messages: { role: 'user' | 'assistant'; content: string }[];
   abortSignal?: AbortSignal;
   onDelta: (chunk: string) => void;
-}): Promise<{ fullText: string; finishReason: string | null }> {
+}): Promise<{ fullText: string; finishReason: string | null; usedModel: string }> {
   const ai = new GoogleGenAI({ apiKey: params.apiKey });
 
   // Gemini multi-turn contents must begin with a user turn
@@ -367,23 +429,38 @@ async function streamGeminiWithSdk(params: {
     ? AbortSignal.any([params.abortSignal, timeoutSignal])
     : timeoutSignal;
 
-  const fallbackModels =
+  // Retry primary model once before falling back to alternate Flash model
+  const attemptPlan: { model: string; backoffMs: number }[] =
     params.model === 'gemini-3.5-flash-lite'
-      ? ['gemini-3.5-flash-lite', 'gemini-3.5-flash']
-      : [params.model, 'gemini-3.5-flash-lite'];
+      ? [
+          { model: 'gemini-3.5-flash-lite', backoffMs: 0 },
+          { model: 'gemini-3.5-flash-lite', backoffMs: 450 },
+          { model: 'gemini-3.5-flash', backoffMs: 250 },
+        ]
+      : [
+          { model: params.model, backoffMs: 0 },
+          { model: 'gemini-3.5-flash-lite', backoffMs: 250 },
+        ];
 
   let fullText = '';
   let finishReason: string | null = null;
   let blockReason: string | undefined;
+  let usedModel = params.model;
+  let lastAttemptedModel = params.model;
 
   try {
     let lastModelErr: unknown = null;
-    for (let idx = 0; idx < fallbackModels.length; idx += 1) {
-      const candidateModel = fallbackModels[idx];
+    for (let idx = 0; idx < attemptPlan.length; idx += 1) {
+      const attempt = attemptPlan[idx];
+      if (!attempt) continue;
+      lastAttemptedModel = attempt.model;
       let emittedForAttempt = false;
       try {
+        if (attempt.backoffMs > 0) {
+          await delayMs(attempt.backoffMs, combinedSignal);
+        }
         const responseStream = await ai.models.generateContentStream({
-          model: candidateModel,
+          model: attempt.model,
           contents,
           config: {
             systemInstruction: params.systemPrompt,
@@ -408,18 +485,28 @@ async function streamGeminiWithSdk(params: {
             params.onDelta(deltaText);
           }
         }
+        usedModel = attempt.model;
         lastModelErr = null;
         break;
       } catch (innerErr) {
         lastModelErr = innerErr;
         const canRetryNext =
           !emittedForAttempt &&
-          idx < fallbackModels.length - 1 &&
-          innerErr instanceof ApiError &&
-          (innerErr.status === 404 || innerErr.status === 503);
+          !combinedSignal.aborted &&
+          idx < attemptPlan.length - 1 &&
+          isRetryableGeminiError(innerErr);
         if (!canRetryNext) {
           throw innerErr;
         }
+        console.warn('[BTech Corner SHREE AI Retry]', {
+          failedModel: attempt.model,
+          nextModel: attemptPlan[idx + 1]?.model,
+          status: innerErr instanceof ApiError ? innerErr.status : undefined,
+          reason:
+            innerErr instanceof Error
+              ? redactKeyFromText(innerErr.message, params.apiKey).slice(0, 200)
+              : 'unknown',
+        });
       }
     }
     if (lastModelErr) {
@@ -429,24 +516,31 @@ async function streamGeminiWithSdk(params: {
     if (err instanceof ShreeProviderError) throw err;
     if (err instanceof ApiError) {
       const safeMsg = redactKeyFromText(err.message, params.apiKey);
+      const lower = safeMsg.toLowerCase();
       const code =
         err.status === 429
           ? 'AI_QUOTA_EXCEEDED'
           : err.status === 400 || err.status === 401 || err.status === 403
-            ? safeMsg.toLowerCase().includes('api key') || safeMsg.toLowerCase().includes('permission')
+            ? lower.includes('api key') || lower.includes('permission') || lower.includes('unauth')
               ? 'AI_AUTH_FAILED'
               : 'AI_UPSTREAM_ERROR'
             : 'AI_UPSTREAM_ERROR';
-      throw new ShreeProviderError(code, err.status || 502, safeMsg);
+      throw new ShreeProviderError(code, err.status || 502, safeMsg, {
+        upstreamStatus: err.status || undefined,
+        attemptedModel: lastAttemptedModel,
+      });
     }
     if (err instanceof Error && (err.name === 'TimeoutError' || err.name === 'AbortError')) {
-      throw new ShreeProviderError('AI_TIMEOUT', 504, 'Gemini request timed out or was cancelled.');
+      throw new ShreeProviderError('AI_TIMEOUT', 504, 'Gemini request timed out or was cancelled.', {
+        attemptedModel: lastAttemptedModel,
+      });
     }
     const rawMsg = err instanceof Error ? err.message : 'Gemini request failed.';
     throw new ShreeProviderError(
       'AI_UPSTREAM_ERROR',
       502,
       redactKeyFromText(rawMsg, params.apiKey),
+      { attemptedModel: lastAttemptedModel },
     );
   }
 
@@ -456,16 +550,18 @@ async function streamGeminiWithSdk(params: {
         'AI_PROMPT_BLOCKED',
         422,
         'Your request could not be processed due to safety guidelines. Try rephrasing it cleanly.',
+        { attemptedModel: usedModel },
       );
     }
     throw new ShreeProviderError(
       'AI_EMPTY_RESPONSE',
       502,
       'Gemini returned an empty response. Please try asking again.',
+      { attemptedModel: usedModel },
     );
   }
 
-  return { fullText, finishReason };
+  return { fullText, finishReason, usedModel };
 }
 
 async function streamOpenAiSse(params: {
@@ -474,34 +570,55 @@ async function streamOpenAiSse(params: {
   model: string;
   systemPrompt: string;
   messages: { role: 'user' | 'assistant'; content: string }[];
+  abortSignal?: AbortSignal;
   onDelta: (chunk: string) => void;
-}): Promise<{ fullText: string; finishReason: string | null }> {
+}): Promise<{ fullText: string; finishReason: string | null; usedModel: string }> {
   const endpoint = `${params.baseUrl}/chat/completions`;
-  const res = await fetch(endpoint, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      Authorization: `Bearer ${params.apiKey}`,
-    },
-    body: JSON.stringify({
-      model: params.model,
-      stream: true,
-      temperature: 0.65,
-      max_tokens: 1400,
-      messages: [
-        { role: 'system', content: params.systemPrompt },
-        ...params.messages,
-      ],
-    }),
-    signal: AbortSignal.timeout(28_000),
-  });
+  const timeoutSignal = AbortSignal.timeout(28_000);
+  const combinedSignal = params.abortSignal
+    ? AbortSignal.any([params.abortSignal, timeoutSignal])
+    : timeoutSignal;
+
+  let res: Response;
+  try {
+    res = await fetch(endpoint, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${params.apiKey}`,
+      },
+      body: JSON.stringify({
+        model: params.model,
+        stream: true,
+        temperature: 0.65,
+        max_tokens: 1400,
+        messages: [
+          { role: 'system', content: params.systemPrompt },
+          ...params.messages,
+        ],
+      }),
+      signal: combinedSignal,
+    });
+  } catch (err) {
+    if (err instanceof Error && (err.name === 'TimeoutError' || err.name === 'AbortError')) {
+      throw new ShreeProviderError('AI_TIMEOUT', 504, 'AI request timed out or was cancelled.', {
+        attemptedModel: params.model,
+      });
+    }
+    throw new ShreeProviderError(
+      'AI_UPSTREAM_ERROR',
+      502,
+      redactKeyFromText(err instanceof Error ? err.message : 'AI provider network error.', params.apiKey),
+      { attemptedModel: params.model },
+    );
+  }
 
   if (!res.ok) {
     const errText = await res.text().catch(() => '');
     let parsedMsg = `AI provider error (${res.status})`;
     try {
       const parsed = JSON.parse(errText) as { error?: { message?: string } };
-      if (parsed.error?.message) parsedMsg = parsed.error.message;
+      if (parsed.error?.message) parsedMsg = redactKeyFromText(parsed.error.message, params.apiKey);
     } catch {
       // Keep status message
     }
@@ -509,11 +626,14 @@ async function streamOpenAiSse(params: {
       res.status === 429 ? 'AI_QUOTA_EXCEEDED' : 'AI_UPSTREAM_ERROR',
       res.status,
       parsedMsg,
+      { upstreamStatus: res.status, attemptedModel: params.model },
     );
   }
 
   if (!res.body) {
-    throw new ShreeProviderError('AI_EMPTY_STREAM', 502, 'AI stream body was empty.');
+    throw new ShreeProviderError('AI_EMPTY_STREAM', 502, 'AI stream body was empty.', {
+      attemptedModel: params.model,
+    });
   }
 
   const reader = res.body.getReader();
@@ -522,40 +642,63 @@ async function streamOpenAiSse(params: {
   let fullText = '';
   let finishReason: string | null = null;
 
-  while (true) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    buffer += decoder.decode(value, { stream: true });
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      buffer += decoder.decode(value, { stream: true });
 
-    const lines = buffer.split(/\r?\n/);
-    buffer = lines.pop() ?? '';
+      const lines = buffer.split(/\r?\n/);
+      buffer = lines.pop() ?? '';
 
-    for (const line of lines) {
-      if (!line.startsWith('data:')) continue;
-      const dataStr = line.slice(5).trim();
-      if (!dataStr || dataStr === '[DONE]') continue;
+      for (const line of lines) {
+        if (!line.startsWith('data:')) continue;
+        const dataStr = line.slice(5).trim();
+        if (!dataStr || dataStr === '[DONE]') continue;
 
-      try {
-        const chunk = JSON.parse(dataStr) as {
-          choices?: {
-            delta?: { content?: string };
-            finish_reason?: string | null;
-          }[];
-        };
-        const choice = chunk.choices?.[0];
-        if (choice?.finish_reason) finishReason = choice.finish_reason;
-        const deltaText = choice?.delta?.content ?? '';
-        if (deltaText) {
-          fullText += deltaText;
-          params.onDelta(deltaText);
+        try {
+          const chunk = JSON.parse(dataStr) as {
+            choices?: {
+              delta?: { content?: string };
+              finish_reason?: string | null;
+            }[];
+          };
+          const choice = chunk.choices?.[0];
+          if (choice?.finish_reason) finishReason = choice.finish_reason;
+          const deltaText = choice?.delta?.content ?? '';
+          if (deltaText) {
+            fullText += deltaText;
+            params.onDelta(deltaText);
+          }
+        } catch {
+          // Ignore partial SSE lines
         }
-      } catch {
-        // Ignore partial SSE lines
       }
     }
+  } catch (err) {
+    if (err instanceof Error && (err.name === 'TimeoutError' || err.name === 'AbortError')) {
+      throw new ShreeProviderError('AI_TIMEOUT', 504, 'AI request timed out or was cancelled.', {
+        attemptedModel: params.model,
+      });
+    }
+    throw new ShreeProviderError(
+      'AI_UPSTREAM_ERROR',
+      502,
+      redactKeyFromText(err instanceof Error ? err.message : 'AI stream interrupted.', params.apiKey),
+      { attemptedModel: params.model },
+    );
   }
 
-  return { fullText, finishReason };
+  if (!fullText.trim()) {
+    throw new ShreeProviderError(
+      'AI_EMPTY_RESPONSE',
+      502,
+      'AI provider returned an empty response. Please try asking again.',
+      { attemptedModel: params.model },
+    );
+  }
+
+  return { fullText, finishReason, usedModel: params.model };
 }
 
 export async function recordShreeUsageLog(params: {

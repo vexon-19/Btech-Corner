@@ -117,7 +117,7 @@ export function CollegesDirectoryClient({
     <div className="space-y-6">
       <div className="liquid-card space-y-4 p-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="relative min-w-[240px] flex-1">
+          <div className="relative min-w-0 flex-1 sm:min-w-[240px]">
             <Search
               className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-[var(--text-muted)]"
               aria-hidden="true"
@@ -273,7 +273,7 @@ export function CollegesDirectoryClient({
               <div className="mt-4 flex items-center justify-between gap-2">
                 <Link
                   href={`/colleges/${encodeURIComponent(college.id)}`}
-                  className="inline-flex h-9 flex-1 items-center justify-center rounded-full bg-[var(--accent-soft)] px-4 text-xs font-semibold text-[var(--accent)] transition hover:bg-[var(--accent)] hover:text-white"
+                  className="inline-flex h-9 flex-1 items-center justify-center rounded-full bg-[var(--accent-soft)] px-4 text-xs font-semibold text-[var(--accent)] transition hover:bg-[var(--accent)] hover:text-[var(--accent-foreground)]"
                 >
                   Open Campus Page
                 </Link>
@@ -404,7 +404,7 @@ export function CollegesDirectoryClient({
               <button
                 type="submit"
                 disabled={reqBusy}
-                className="rounded-full bg-[var(--accent)] px-5 py-2 text-xs font-semibold text-white disabled:opacity-50"
+                className="rounded-full bg-[var(--accent)] px-5 py-2 text-xs font-semibold text-[var(--accent-foreground)] disabled:opacity-50"
               >
                 {reqBusy ? 'Submitting...' : 'Submit for Review'}
               </button>

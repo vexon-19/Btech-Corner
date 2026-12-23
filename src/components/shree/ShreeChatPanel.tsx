@@ -225,6 +225,7 @@ export function ShreeChatPanel({
 
   const [historyOpen, setHistoryOpen] = useState(false);
   const [historyLoading, setHistoryLoading] = useState(false);
+  const [historyError, setHistoryError] = useState<string | null>(null);
   const [conversations, setConversations] = useState<ShreeConversationSummary[]>([]);
 
   const abortRef = useRef<AbortController | null>(null);
@@ -250,14 +251,20 @@ export function ShreeChatPanel({
   const loadHistory = useCallback(async () => {
     if (!config.isAuthenticated) return;
     setHistoryLoading(true);
+    setHistoryError(null);
     try {
       const res = await fetch('/api/shree/history', { cache: 'no-store' });
-      if (res.ok) {
-        const json = (await res.json()) as {
-          conversations?: ShreeConversationSummary[];
-        };
-        setConversations(json.conversations ?? []);
+      const json = (await res.json().catch(() => ({}))) as {
+        conversations?: ShreeConversationSummary[];
+        error?: string;
+      };
+      if (!res.ok) {
+        setHistoryError(json.error || 'Could not load saved conversations.');
+        return;
       }
+      setConversations(json.conversations ?? []);
+    } catch {
+      setHistoryError('Network error while loading conversations.');
     } finally {
       setHistoryLoading(false);
     }
@@ -265,41 +272,65 @@ export function ShreeChatPanel({
 
   const openConversation = async (id: string) => {
     setHistoryLoading(true);
+    setHistoryError(null);
     try {
       const res = await fetch(`/api/shree/history?conversationId=${encodeURIComponent(id)}`, {
         cache: 'no-store',
       });
-      if (res.ok) {
-        const json = (await res.json()) as { conversation: ShreeConversationDetail };
-        setConversationId(json.conversation.id);
-        setMessages(json.conversation.messages);
-        setErrorBanner(null);
-        setHistoryOpen(false);
+      const json = (await res.json().catch(() => ({}))) as {
+        conversation?: ShreeConversationDetail;
+        error?: string;
+      };
+      if (!res.ok || !json.conversation) {
+        setHistoryError(json.error || 'Could not open this conversation.');
+        return;
       }
+      setConversationId(json.conversation.id);
+      setMessages(json.conversation.messages);
+      setErrorBanner(null);
+      setHistoryOpen(false);
+    } catch {
+      setHistoryError('Network error while opening this conversation.');
     } finally {
       setHistoryLoading(false);
     }
   };
 
   const deleteConversation = async (id: string) => {
-    const res = await fetch(`/api/shree/history?id=${encodeURIComponent(id)}`, {
-      method: 'DELETE',
-    });
-    if (res.ok) {
+    setHistoryError(null);
+    try {
+      const res = await fetch(`/api/shree/history?id=${encodeURIComponent(id)}`, {
+        method: 'DELETE',
+      });
+      if (!res.ok) {
+        const json = (await res.json().catch(() => ({}))) as { error?: string };
+        setHistoryError(json.error || 'Could not delete conversation.');
+        return;
+      }
       setConversations((prev) => prev.filter((c) => c.id !== id));
       if (conversationId === id) {
         setConversationId(null);
         setMessages([]);
       }
+    } catch {
+      setHistoryError('Network error while deleting conversation.');
     }
   };
 
   const clearAllHistory = async () => {
-    const res = await fetch('/api/shree/history?all=true', { method: 'DELETE' });
-    if (res.ok) {
+    setHistoryError(null);
+    try {
+      const res = await fetch('/api/shree/history?all=true', { method: 'DELETE' });
+      if (!res.ok) {
+        const json = (await res.json().catch(() => ({}))) as { error?: string };
+        setHistoryError(json.error || 'Could not clear conversation history.');
+        return;
+      }
       setConversations([]);
       setConversationId(null);
       setMessages([]);
+    } catch {
+      setHistoryError('Network error while clearing conversation history.');
     }
   };
 
@@ -310,6 +341,7 @@ export function ShreeChatPanel({
     setMessages([]);
     setConversationId(null);
     setErrorBanner(null);
+    setHistoryError(null);
     setHistoryOpen(false);
     textareaRef.current?.focus();
   };
@@ -328,19 +360,34 @@ export function ShreeChatPanel({
     abortRef.current?.abort();
     setStreaming(false);
     setWaitingFirstChunk(false);
+    setMessages((prev) =>
+      prev.filter((m, idx) => !(idx === prev.length - 1 && m.role === 'assistant' && !m.content.trim())),
+    );
   };
 
-  const sendMessage = async (overrideText?: string) => {
+  const sendMessage = async (overrideText?: string, options?: { isRetry?: boolean }) => {
     const trimmed = (overrideText ?? input).trim();
     if (!trimmed || streaming) return;
 
+    if (!config.isAuthenticated) {
+      setErrorBanner({
+        message: 'Please sign in to chat with SHREE AI and save your study history.',
+      });
+      return;
+    }
+
     setErrorBanner(null);
     const { userMsgId, assistantMsgId, nowIso } = createClientTurnIds();
+    const cleanedExisting = messages.filter((m) => m.content.trim().length > 0);
+    const lastExisting = cleanedExisting[cleanedExisting.length - 1];
+    const shouldReuseTrailingUser =
+      Boolean(options?.isRetry) &&
+      lastExisting?.role === 'user' &&
+      lastExisting.content.trim() === trimmed;
 
-    const nextHistory: ShreeChatMessage[] = [
-      ...messages,
-      { id: userMsgId, role: 'user', content: trimmed, createdAt: nowIso },
-    ];
+    const nextHistory: ShreeChatMessage[] = shouldReuseTrailingUser
+      ? cleanedExisting
+      : [...cleanedExisting, { id: userMsgId, role: 'user', content: trimmed, createdAt: nowIso }];
 
     setMessages([
       ...nextHistory,
@@ -353,7 +400,7 @@ export function ShreeChatPanel({
         createdAt: nowIso,
       },
     ]);
-    if (!overrideText) setInput('');
+    if (!overrideText && !options?.isRetry) setInput('');
     setStreaming(true);
     setWaitingFirstChunk(true);
 
@@ -625,6 +672,15 @@ export function ShreeChatPanel({
               )}
             </div>
 
+            {historyError && (
+              <div
+                role="alert"
+                className="rounded-xl border border-[var(--shree-error-border)] bg-[var(--shree-error-bg)] px-3 py-2 text-xs text-[var(--shree-error-text)]"
+              >
+                {historyError}
+              </div>
+            )}
+
             {historyLoading ? (
               <div className="space-y-2">
                 {[1, 2, 3].map((k) => (
@@ -725,9 +781,9 @@ export function ShreeChatPanel({
                   <button
                     key={prompt}
                     type="button"
-                    disabled={!config.enabled}
+                    disabled={!config.enabled || !config.isAuthenticated}
                     onClick={() => void sendMessage(prompt)}
-                    className="flex min-h-[44px] w-full items-center justify-start gap-2 rounded-xl border border-[var(--shree-chip-border)] bg-[var(--shree-chip-bg)] px-3 py-2 text-left text-xs font-medium leading-snug text-[var(--shree-text-primary)] shadow-2xs transition-colors hover:border-[var(--shree-send-bg)] hover:bg-[var(--shree-chip-hover)] hover:text-[var(--shree-accent-text)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--shree-send-bg)] disabled:opacity-50 motion-reduce:transition-none"
+                    className="flex min-h-[44px] w-full items-center justify-start gap-2 rounded-xl border border-[var(--shree-chip-border)] bg-[var(--shree-chip-bg)] px-3 py-2 text-left text-xs font-medium leading-snug text-[var(--shree-text-primary)] shadow-2xs transition-colors hover:border-[var(--shree-send-bg)] hover:bg-[var(--shree-chip-hover)] hover:text-[var(--shree-accent-text)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--shree-send-bg)] disabled:cursor-not-allowed disabled:opacity-50 motion-reduce:transition-none"
                   >
                     <Sparkles className="h-3.5 w-3.5 shrink-0 text-[var(--shree-send-bg)]" aria-hidden="true" />
                     <span className="line-clamp-2">{prompt}</span>
@@ -738,10 +794,13 @@ export function ShreeChatPanel({
 
             {!config.isAuthenticated && (
               <p className="shrink-0 text-center text-[11px] text-[var(--shree-text-muted)]">
-                <Link href="/login" className="font-semibold text-[var(--shree-accent-text)] hover:underline">
+                <Link
+                  href={`/login?next=${encodeURIComponent(pageContext?.pathname || '/ai-assistant')}`}
+                  className="font-semibold text-[var(--shree-accent-text)] hover:underline"
+                >
                   Sign in
                 </Link>{' '}
-                to save private chat history and personalize semester notes.
+                to chat with SHREE AI, save private history, and personalize semester notes.
               </p>
             )}
           </div>
@@ -826,10 +885,10 @@ export function ShreeChatPanel({
                 {errorBanner.setupHint && (
                   <p className="mt-1 text-[11px]">{errorBanner.setupHint}</p>
                 )}
-                {lastUserMessageText && config.enabled && (
+                {lastUserMessageText && config.enabled && config.isAuthenticated && (
                   <button
                     type="button"
-                    onClick={() => void sendMessage(lastUserMessageText)}
+                    onClick={() => void sendMessage(lastUserMessageText, { isRetry: true })}
                     className="mt-2 inline-flex items-center gap-1 rounded-full border border-[var(--shree-error-border)] bg-[var(--shree-window-bg)] px-2.5 py-1 text-[11px] font-medium hover:bg-[var(--shree-control-hover)]"
                   >
                     <RotateCcw className="h-3 w-3" aria-hidden="true" />
@@ -858,13 +917,15 @@ export function ShreeChatPanel({
             rows={1}
             maxLength={4000}
             value={input}
-            disabled={!config.enabled}
+            disabled={!config.enabled || !config.isAuthenticated}
             onChange={(e) => setInput(e.target.value)}
             onKeyDown={handleKeyDown}
             placeholder={
-              config.enabled
-                ? 'Ask SHREE in English or Hinglish... (Enter to send)'
-                : 'SHREE AI is currently paused'
+              !config.enabled
+                ? 'SHREE AI is currently paused'
+                : !config.isAuthenticated
+                  ? 'Sign in to chat with SHREE AI'
+                  : 'Ask SHREE in English or Hinglish... (Enter to send)'
             }
             aria-label="Message SHREE AI"
             className="min-h-[24px] max-h-32 w-full min-w-0 flex-1 resize-none bg-transparent px-1.5 py-1 text-[16px] leading-relaxed text-[var(--shree-text-primary)] placeholder:text-[var(--shree-text-muted)] focus:outline-none disabled:cursor-not-allowed disabled:opacity-60 sm:text-[13px]"
@@ -884,7 +945,7 @@ export function ShreeChatPanel({
             ) : (
               <button
                 type="submit"
-                disabled={!config.enabled || !input.trim()}
+                disabled={!config.enabled || !config.isAuthenticated || !input.trim()}
                 title="Send message"
                 aria-label="Send message"
                 className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[var(--shree-send-bg)] text-[var(--shree-send-fg)] shadow-xs transition-all hover:bg-[var(--shree-send-hover)] active:scale-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)] disabled:cursor-not-allowed disabled:opacity-45 disabled:hover:bg-[var(--shree-send-bg)] motion-reduce:transition-none"

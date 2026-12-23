@@ -530,7 +530,7 @@ export function TeamsHubClient({
                     <button
                       type="button"
                       onClick={() => switchSection('post')}
-                      className="inline-flex items-center gap-1.5 rounded-full bg-[var(--accent)] px-4 py-2 text-xs font-semibold text-white"
+                      className="inline-flex items-center gap-1.5 rounded-full bg-[var(--accent)] px-4 py-2 text-xs font-semibold text-[var(--accent-foreground)]"
                     >
                       <Upload className="h-3.5 w-3.5" />
                       <span>Post a Project</span>
@@ -664,7 +664,7 @@ export function TeamsHubClient({
                       <button
                         type="button"
                         onClick={() => switchSection('create')}
-                        className="inline-flex h-9 items-center gap-1.5 rounded-full bg-[var(--accent)] px-4 text-xs font-semibold text-white"
+                        className="inline-flex h-9 items-center gap-1.5 rounded-full bg-[var(--accent)] px-4 text-xs font-semibold text-[var(--accent-foreground)]"
                       >
                         <PlusCircle className="h-3.5 w-3.5" />
                         <span>Create Team</span>

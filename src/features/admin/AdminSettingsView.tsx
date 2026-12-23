@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import {
   BookOpen,
@@ -26,6 +26,7 @@ import { AdminConfirmModal } from '@/components/admin/AdminConfirmModal';
 import { useThemePreferences } from '@/components/theme/ThemeProvider';
 import { LiquidButton } from '@/components/ui/LiquidButton';
 import { notifyAuthSessionUpdated } from '@/lib/auth-events';
+import { deduplicateBranches } from '@/lib/branch-utils';
 import { cn } from '@/lib/utils';
 import type {
   AdminStudentListItem,
@@ -153,6 +154,38 @@ export function AdminSettingsView({
   );
   const [newSubjCode, setNewSubjCode] = useState('');
   const [newSubjName, setNewSubjName] = useState('');
+  const [branchSearch, setBranchSearch] = useState('');
+
+  const collegeNameById = useMemo(
+    () => new Map(colleges.map((c) => [c.id, c.short_name || c.name])),
+    [colleges]
+  );
+  const canonicalBranchCount = useMemo(
+    () =>
+      deduplicateBranches(
+        branches.map((b) => ({
+          id: b.id,
+          name: b.name,
+          shortName: b.short_name,
+          code: b.code,
+          collegeId: b.college_id,
+        }))
+      ).length,
+    [branches]
+  );
+  const filteredBranches = useMemo(() => {
+    const q = branchSearch.trim().toLowerCase();
+    if (!q) return branches;
+    return branches.filter((b) => {
+      const colName = (collegeNameById.get(b.college_id) ?? '').toLowerCase();
+      return (
+        b.name.toLowerCase().includes(q) ||
+        b.short_name.toLowerCase().includes(q) ||
+        b.code.toLowerCase().includes(q) ||
+        colName.includes(q)
+      );
+    });
+  }, [branches, branchSearch, collegeNameById]);
 
   // Staff & role assignment state (Super Admin only)
   const [staff, setStaff] = useState<StaffMemberItem[]>(initialStaff);
@@ -277,6 +310,10 @@ export function AdminSettingsView({
 
   const handleAddBranch = async (event: React.FormEvent) => {
     event.preventDefault();
+    if (!isSuperAdmin) {
+      setToast({ type: 'err', text: 'Super Admin role is required to add branches.' });
+      return;
+    }
     if (!defaultCollegeId) return;
     setSavingCatalog(true);
     try {
@@ -293,7 +330,7 @@ export function AdminSettingsView({
           isActive: true,
         }),
       });
-      const data = (await res.json()) as { error?: string; message?: string };
+      const data = (await res.json().catch(() => ({}))) as { error?: string; message?: string };
       if (!res.ok) {
         setToast({ type: 'err', text: data.error || 'Could not add branch.' });
         return;
@@ -303,12 +340,18 @@ export function AdminSettingsView({
       setNewBranchName('');
       await refreshBundle();
       setToast({ type: 'ok', text: data.message || 'Branch saved.' });
+    } catch {
+      setToast({ type: 'err', text: 'Network error while adding branch.' });
     } finally {
       setSavingCatalog(false);
     }
   };
 
   const toggleBranchActive = async (branch: BranchRow) => {
+    if (!isSuperAdmin) {
+      setToast({ type: 'err', text: 'Super Admin role is required to update branches.' });
+      return;
+    }
     setSavingCatalog(true);
     try {
       const res = await fetch('/api/admin/settings', {
@@ -325,14 +368,19 @@ export function AdminSettingsView({
           isActive: !branch.is_active,
         }),
       });
-      if (res.ok) {
-        setBranches((prev) =>
-          prev.map((b) =>
-            b.id === branch.id ? { ...b, is_active: !branch.is_active } : b
-          )
-        );
-        setToast({ type: 'ok', text: `${branch.short_name} status updated.` });
+      const data = (await res.json().catch(() => ({}))) as { error?: string };
+      if (!res.ok) {
+        setToast({ type: 'err', text: data.error || 'Could not update branch status.' });
+        return;
       }
+      setBranches((prev) =>
+        prev.map((b) =>
+          b.id === branch.id ? { ...b, is_active: !branch.is_active } : b
+        )
+      );
+      setToast({ type: 'ok', text: `${branch.short_name} status updated.` });
+    } catch {
+      setToast({ type: 'err', text: 'Network error while updating branch status.' });
     } finally {
       setSavingCatalog(false);
     }
@@ -340,7 +388,13 @@ export function AdminSettingsView({
 
   const handleAddSubject = async (event: React.FormEvent) => {
     event.preventDefault();
-    if (!defaultCollegeId || !newSubjBranchId) return;
+    if (!isSuperAdmin) {
+      setToast({ type: 'err', text: 'Super Admin role is required to add subjects.' });
+      return;
+    }
+    const selectedBranch = branches.find((b) => b.id === newSubjBranchId);
+    const targetCollegeId = selectedBranch?.college_id || defaultCollegeId;
+    if (!targetCollegeId || !newSubjBranchId) return;
     setSavingCatalog(true);
     try {
       const res = await fetch('/api/admin/settings', {
@@ -348,7 +402,7 @@ export function AdminSettingsView({
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           kind: 'subject',
-          collegeId: defaultCollegeId,
+          collegeId: targetCollegeId,
           branchId: newSubjBranchId,
           semesterId: Number(newSubjSemId),
           code: newSubjCode.trim(),
@@ -356,7 +410,7 @@ export function AdminSettingsView({
           isActive: true,
         }),
       });
-      const data = (await res.json()) as { error?: string; message?: string };
+      const data = (await res.json().catch(() => ({}))) as { error?: string; message?: string };
       if (!res.ok) {
         setToast({ type: 'err', text: data.error || 'Could not add subject.' });
         return;
@@ -365,6 +419,8 @@ export function AdminSettingsView({
       setNewSubjName('');
       await refreshBundle();
       setToast({ type: 'ok', text: data.message || 'Subject saved.' });
+    } catch {
+      setToast({ type: 'err', text: 'Network error while adding subject.' });
     } finally {
       setSavingCatalog(false);
     }
@@ -727,12 +783,22 @@ export function AdminSettingsView({
           onSubmit={handleSavePlatformSettings}
           className="liquid-panel p-6 space-y-4 lg:col-span-3"
         >
-          <div className="flex items-center gap-2.5">
-            <Sliders className="h-4 w-4 text-[var(--accent)]" aria-hidden="true" />
-            <h3 className="font-serif text-xl font-normal text-[var(--text-primary)]">
-              Platform Configuration
-            </h3>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2.5">
+              <Sliders className="h-4 w-4 text-[var(--accent)]" aria-hidden="true" />
+              <h3 className="font-serif text-xl font-normal text-[var(--text-primary)]">
+                Platform Configuration
+              </h3>
+            </div>
+            {!isSuperAdmin && (
+              <span className="inline-flex items-center gap-1 rounded-full border border-amber-500/35 bg-amber-500/12 px-2.5 py-0.5 text-[10px] font-semibold text-amber-700 dark:text-amber-300">
+                <Lock className="h-3 w-3" aria-hidden="true" />
+                Super Admin Required
+              </span>
+            )}
           </div>
+
+          <fieldset disabled={!isSuperAdmin} className="space-y-4 disabled:opacity-75">
 
           <div className="grid gap-3 sm:grid-cols-2">
             <label className="flex cursor-pointer items-start gap-2.5 rounded-xl border border-[var(--glass-stroke)] bg-[var(--glass-surface-subtle)] p-3 text-xs">
@@ -925,6 +991,7 @@ export function AdminSettingsView({
               variant="primary"
               size="sm"
               loading={savingSettings}
+              disabled={!isSuperAdmin}
               className="rounded-full"
             >
               {savingSettings ? (
@@ -935,6 +1002,7 @@ export function AdminSettingsView({
               <span>Save Platform Configuration</span>
             </LiquidButton>
           </div>
+          </fieldset>
         </form>
       </div>
 
@@ -1144,25 +1212,42 @@ export function AdminSettingsView({
 
       {/* Academic Catalog Configuration (Branches & Subjects) */}
       <section className="liquid-panel p-6 space-y-5">
-        <div className="flex items-center gap-2.5">
-          <GraduationCap
-            className="h-4 w-4 text-[var(--accent)]"
-            aria-hidden="true"
-          />
-          <h3 className="font-serif text-xl font-normal text-[var(--text-primary)]">
-            Academic Branches & Subjects ({branches.length} branches ·{' '}
-            {subjects.length} subjects)
-          </h3>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2.5">
+            <GraduationCap
+              className="h-4 w-4 text-[var(--accent)]"
+              aria-hidden="true"
+            />
+            <h3 className="font-serif text-xl font-normal text-[var(--text-primary)]">
+              Academic Branches &amp; Subjects ({canonicalBranchCount} distinct ·{' '}
+              {branches.length} college mappings · {subjects.length} subjects)
+            </h3>
+          </div>
+          {!isSuperAdmin && (
+            <span className="inline-flex items-center gap-1 rounded-full border border-amber-500/35 bg-amber-500/12 px-2.5 py-0.5 text-[10px] font-semibold text-amber-700 dark:text-amber-300">
+              <Lock className="h-3 w-3" aria-hidden="true" />
+              Super Admin Required to Edit
+            </span>
+          )}
         </div>
 
         <div className="grid gap-5 lg:grid-cols-2">
           {/* Branches List & Add Branch */}
           <div className="space-y-3">
-            <p className="font-mono text-[10px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
-              Configured Branches
-            </p>
-            <div className="max-h-60 space-y-2 overflow-y-auto pr-1">
-              {branches.map((branch) => (
+            <div className="flex items-center justify-between gap-2">
+              <p className="font-mono text-[10px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
+                Configured College Branches ({filteredBranches.length})
+              </p>
+            </div>
+            <input
+              type="search"
+              value={branchSearch}
+              onChange={(e) => setBranchSearch(e.target.value)}
+              placeholder="Filter branches by name, code, or college..."
+              className="liquid-input px-3 py-1.5 text-xs"
+            />
+            <div className="max-h-64 space-y-2 overflow-y-auto pr-1">
+              {filteredBranches.map((branch) => (
                 <div
                   key={branch.id}
                   className="flex items-center justify-between gap-2 rounded-xl border border-[var(--glass-stroke)] bg-[var(--glass-surface-subtle)] px-3 py-2 text-xs"
@@ -1172,15 +1257,15 @@ export function AdminSettingsView({
                       {branch.short_name} ({branch.code})
                     </p>
                     <p className="truncate text-[11px] text-[var(--text-muted)]">
-                      {branch.name}
+                      {branch.name} · {collegeNameById.get(branch.college_id) ?? 'College'}
                     </p>
                   </div>
                   <button
                     type="button"
-                    disabled={savingCatalog}
+                    disabled={savingCatalog || !isSuperAdmin}
                     onClick={() => toggleBranchActive(branch)}
                     className={cn(
-                      'shrink-0 rounded-full border px-2.5 py-0.5 text-[10px] font-semibold',
+                      'shrink-0 rounded-full border px-2.5 py-0.5 text-[10px] font-semibold disabled:opacity-60',
                       branch.is_active
                         ? 'border-emerald-500/35 bg-emerald-500/12 text-emerald-700 dark:text-emerald-300'
                         : 'border-[var(--glass-stroke)] bg-[var(--glass-surface)] text-[var(--text-muted)]'
@@ -1199,72 +1284,82 @@ export function AdminSettingsView({
               <p className="text-[11px] font-semibold text-[var(--text-primary)]">
                 Add Academic Branch
               </p>
-              <div className="grid grid-cols-2 gap-2">
-                <input
-                  type="text"
-                  required
-                  value={newBranchCode}
-                  onChange={(e) => setNewBranchCode(e.target.value)}
-                  placeholder="Code (e.g. CSE-DS)"
-                  className="liquid-input px-2.5 py-1.5 text-xs"
-                />
-                <input
-                  type="text"
-                  required
-                  value={newBranchShort}
-                  onChange={(e) => setNewBranchShort(e.target.value)}
-                  placeholder="Short (e.g. CSE DS)"
-                  className="liquid-input px-2.5 py-1.5 text-xs"
-                />
-              </div>
-              <div className="flex gap-2">
-                <input
-                  type="text"
-                  required
-                  value={newBranchName}
-                  onChange={(e) => setNewBranchName(e.target.value)}
-                  placeholder="Full branch title..."
-                  className="liquid-input flex-1 px-2.5 py-1.5 text-xs"
-                />
-                <LiquidButton
-                  type="submit"
-                  variant="secondary"
-                  size="sm"
-                  loading={savingCatalog}
-                  className="rounded-full shrink-0"
-                >
-                  <Plus className="h-3.5 w-3.5" aria-hidden="true" />
-                  <span>Add</span>
-                </LiquidButton>
-              </div>
+              <fieldset disabled={!isSuperAdmin} className="space-y-2 disabled:opacity-65">
+                <div className="grid grid-cols-2 gap-2">
+                  <input
+                    type="text"
+                    required
+                    value={newBranchCode}
+                    onChange={(e) => setNewBranchCode(e.target.value)}
+                    placeholder="Code (e.g. CSE-DS)"
+                    className="liquid-input px-2.5 py-1.5 text-xs"
+                  />
+                  <input
+                    type="text"
+                    required
+                    value={newBranchShort}
+                    onChange={(e) => setNewBranchShort(e.target.value)}
+                    placeholder="Short (e.g. CSE DS)"
+                    className="liquid-input px-2.5 py-1.5 text-xs"
+                  />
+                </div>
+                <div className="flex gap-2">
+                  <input
+                    type="text"
+                    required
+                    value={newBranchName}
+                    onChange={(e) => setNewBranchName(e.target.value)}
+                    placeholder="Full branch title..."
+                    className="liquid-input flex-1 px-2.5 py-1.5 text-xs"
+                  />
+                  <LiquidButton
+                    type="submit"
+                    variant="secondary"
+                    size="sm"
+                    loading={savingCatalog}
+                    disabled={!isSuperAdmin}
+                    className="rounded-full shrink-0"
+                  >
+                    <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span>Add</span>
+                  </LiquidButton>
+                </div>
+              </fieldset>
             </form>
           </div>
 
           {/* Subjects Add */}
           <div className="space-y-3">
             <p className="font-mono text-[10px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
-              Quick Subject Registration
+              Subjects Catalog ({subjects.length})
             </p>
-            <div className="max-h-60 space-y-1.5 overflow-y-auto pr-1">
-              {subjects.slice(0, 20).map((sub) => (
-                <div
-                  key={sub.id}
-                  className="flex items-center justify-between gap-2 rounded-xl border border-[var(--glass-stroke)] bg-[var(--glass-surface-subtle)] px-3 py-2 text-xs"
-                >
-                  <div className="flex items-center gap-2 min-w-0">
-                    <BookOpen
-                      className="h-3.5 w-3.5 shrink-0 text-[var(--accent)]"
-                      aria-hidden="true"
-                    />
-                    <span className="truncate font-medium text-[var(--text-primary)]">
-                      {sub.code} — {sub.name}
+            <div className="max-h-64 space-y-1.5 overflow-y-auto pr-1">
+              {subjects.length === 0 ? (
+                <div className="rounded-xl border border-dashed border-[var(--glass-stroke)] bg-[var(--glass-surface-subtle)] p-4 text-xs text-[var(--text-secondary)]">
+                  No structured subjects registered yet. Resources currently store free-text
+                  subject names; add syllabus subjects below to populate the catalog.
+                </div>
+              ) : (
+                subjects.map((sub) => (
+                  <div
+                    key={sub.id}
+                    className="flex items-center justify-between gap-2 rounded-xl border border-[var(--glass-stroke)] bg-[var(--glass-surface-subtle)] px-3 py-2 text-xs"
+                  >
+                    <div className="flex items-center gap-2 min-w-0">
+                      <BookOpen
+                        className="h-3.5 w-3.5 shrink-0 text-[var(--accent)]"
+                        aria-hidden="true"
+                      />
+                      <span className="truncate font-medium text-[var(--text-primary)]">
+                        {sub.code} — {sub.name}
+                      </span>
+                    </div>
+                    <span className="shrink-0 font-mono text-[10px] text-[var(--text-muted)]">
+                      Sem {sub.semester_id}
                     </span>
                   </div>
-                  <span className="shrink-0 font-mono text-[10px] text-[var(--text-muted)]">
-                    Sem {sub.semester_id}
-                  </span>
-                </div>
-              ))}
+                ))
+              )}
             </div>
 
             <form
@@ -1274,58 +1369,61 @@ export function AdminSettingsView({
               <p className="text-[11px] font-semibold text-[var(--text-primary)]">
                 Add Academic Subject
               </p>
-              <div className="grid grid-cols-2 gap-2">
-                <select
-                  value={newSubjBranchId}
-                  onChange={(e) => setNewSubjBranchId(e.target.value)}
-                  className="liquid-input px-2.5 py-1.5 text-xs"
-                >
-                  {branches.map((b) => (
-                    <option key={b.id} value={b.id}>
-                      {b.short_name}
-                    </option>
-                  ))}
-                </select>
-                <select
-                  value={newSubjSemId}
-                  onChange={(e) => setNewSubjSemId(e.target.value)}
-                  className="liquid-input px-2.5 py-1.5 text-xs"
-                >
-                  {semesters.map((s) => (
-                    <option key={s.id} value={String(s.id)}>
-                      {s.label}
-                    </option>
-                  ))}
-                </select>
-              </div>
-              <div className="flex gap-2">
-                <input
-                  type="text"
-                  required
-                  value={newSubjCode}
-                  onChange={(e) => setNewSubjCode(e.target.value)}
-                  placeholder="Code (CS501)"
-                  className="liquid-input w-28 px-2.5 py-1.5 text-xs"
-                />
-                <input
-                  type="text"
-                  required
-                  value={newSubjName}
-                  onChange={(e) => setNewSubjName(e.target.value)}
-                  placeholder="Subject title..."
-                  className="liquid-input flex-1 px-2.5 py-1.5 text-xs"
-                />
-                <LiquidButton
-                  type="submit"
-                  variant="secondary"
-                  size="sm"
-                  loading={savingCatalog}
-                  className="rounded-full shrink-0"
-                >
-                  <Plus className="h-3.5 w-3.5" aria-hidden="true" />
-                  <span>Add</span>
-                </LiquidButton>
-              </div>
+              <fieldset disabled={!isSuperAdmin} className="space-y-2 disabled:opacity-65">
+                <div className="grid grid-cols-2 gap-2">
+                  <select
+                    value={newSubjBranchId}
+                    onChange={(e) => setNewSubjBranchId(e.target.value)}
+                    className="liquid-input px-2.5 py-1.5 text-xs"
+                  >
+                    {branches.map((b) => (
+                      <option key={b.id} value={b.id}>
+                        {b.short_name} — {collegeNameById.get(b.college_id) ?? 'College'}
+                      </option>
+                    ))}
+                  </select>
+                  <select
+                    value={newSubjSemId}
+                    onChange={(e) => setNewSubjSemId(e.target.value)}
+                    className="liquid-input px-2.5 py-1.5 text-xs"
+                  >
+                    {semesters.map((s) => (
+                      <option key={s.id} value={String(s.id)}>
+                        {s.label}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div className="flex gap-2">
+                  <input
+                    type="text"
+                    required
+                    value={newSubjCode}
+                    onChange={(e) => setNewSubjCode(e.target.value)}
+                    placeholder="Code (CS501)"
+                    className="liquid-input w-28 px-2.5 py-1.5 text-xs"
+                  />
+                  <input
+                    type="text"
+                    required
+                    value={newSubjName}
+                    onChange={(e) => setNewSubjName(e.target.value)}
+                    placeholder="Subject title..."
+                    className="liquid-input flex-1 px-2.5 py-1.5 text-xs"
+                  />
+                  <LiquidButton
+                    type="submit"
+                    variant="secondary"
+                    size="sm"
+                    loading={savingCatalog}
+                    disabled={!isSuperAdmin}
+                    className="rounded-full shrink-0"
+                  >
+                    <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span>Add</span>
+                  </LiquidButton>
+                </div>
+              </fieldset>
             </form>
           </div>
         </div>

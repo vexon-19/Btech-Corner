@@ -21,6 +21,7 @@ export interface AdminOverviewSummary {
   criticalSecurityEvents: number;
   suspendedAccounts: number;
   totalBranches: number;
+  totalBranchMappings?: number;
   totalSemesters: number;
 }
 

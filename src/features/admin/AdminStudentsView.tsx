@@ -230,7 +230,9 @@ export function AdminStudentsView({
     const params = new URLSearchParams({ export: 'csv' });
     if (q.trim()) params.set('q', q.trim());
     const selectedGroup = branchId ? branchFilterMap.get(branchId) : null;
-    if (selectedGroup) params.set('branchId', selectedGroup.id);
+    if (selectedGroup) {
+      params.set('branchIds', selectedGroup.branchIds.join(','));
+    }
     if (semesterId) params.set('semesterId', semesterId);
     if (statusFilter !== 'all') params.set('status', statusFilter);
     return `/api/admin/students?${params.toString()}`;
@@ -244,10 +246,18 @@ export function AdminStudentsView({
       const res = await fetch(`/api/admin/students/${encodeURIComponent(userId)}`, {
         cache: 'no-store',
       });
-      if (res.ok) {
-        const json = (await res.json()) as AdminStudentDetailData;
-        setSelectedDetail(json);
+      const json = (await res.json().catch(() => ({}))) as AdminStudentDetailData & {
+        error?: string;
+      };
+      if (!res.ok) {
+        setToast({ type: 'err', text: json.error || 'Could not load student details.' });
+        setDetailOpen(false);
+        return;
       }
+      setSelectedDetail(json);
+    } catch {
+      setToast({ type: 'err', text: 'Network error while loading student details.' });
+      setDetailOpen(false);
     } finally {
       setDetailLoading(false);
     }

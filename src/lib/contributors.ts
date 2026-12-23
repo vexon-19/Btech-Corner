@@ -1,4 +1,4 @@
-import { CONTRIBUTOR_BADGES } from '@/data/categories';
+import { BADGE_BY_SLUG } from '@/data/contributor-badges';
 import { getVerifiedIdentityBadgeSets } from '@/lib/identity-badges';
 import { isSupabaseAdminConfigured, isSupabaseConfigured } from '@/lib/supabase/config';
 import { supabaseRestRequest } from '@/lib/supabase/rest';
@@ -16,24 +16,7 @@ import type {
 const UUID_REGEX =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
-export const BADGE_BY_SLUG: Record<ContributorBadgeSlug, EarnedContributorBadge> = {
-  'first-contributor': {
-    slug: 'first-contributor',
-    ...CONTRIBUTOR_BADGES[0],
-  },
-  'knowledge-sharer': {
-    slug: 'knowledge-sharer',
-    ...CONTRIBUTOR_BADGES[1],
-  },
-  'community-helper': {
-    slug: 'community-helper',
-    ...CONTRIBUTOR_BADGES[2],
-  },
-  'top-contributor': {
-    slug: 'top-contributor',
-    ...CONTRIBUTOR_BADGES[3],
-  },
-};
+export { BADGE_BY_SLUG };
 
 export function computeEarnedBadgeSlugs(stats: {
   approvedCount: number;

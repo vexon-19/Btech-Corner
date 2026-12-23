@@ -449,7 +449,7 @@ export function RepDashboardClient({
         <div
           role="status"
           className={cn(
-            'fixed right-[max(1rem,env(safe-area-inset-right))] bottom-[max(1rem,env(safe-area-inset-bottom))] z-50 max-w-[calc(100vw-2rem)] rounded-2xl border px-4 py-2 text-xs font-medium shadow-lg backdrop-blur-xl sm:right-5 sm:bottom-6 sm:rounded-full',
+            'fixed left-4 right-4 bottom-24 z-50 max-w-[calc(100vw-2rem)] rounded-2xl border px-4 py-2 text-center text-xs font-medium shadow-lg backdrop-blur-xl sm:left-auto sm:right-6 sm:w-auto sm:rounded-full sm:text-left',
             toast.type === 'err'
               ? 'border-red-500/40 bg-red-500/15 text-red-700 dark:text-red-300'
               : 'border-[var(--accent-border)] bg-[var(--glass-surface-strong)] text-[var(--text-primary)]',

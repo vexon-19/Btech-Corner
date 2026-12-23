@@ -32,7 +32,7 @@ type PendingEventAction =
   | { entity: 'event'; id: string; title: string; status: 'cancelled' | 'archived' }
   | { entity: 'opportunity'; id: string; title: string; moderationStatus: 'rejected' };
 
-export function AdminEventsClient() {
+export function AdminEventsClient({ isSuperAdmin = false }: { isSuperAdmin?: boolean }) {
   const [events, setEvents] = useState<AdminEventRow[]>([]);
   const [opps, setOpps] = useState<AdminOppRow[]>([]);
   const [schemaMissing, setSchemaMissing] = useState(false);
@@ -156,7 +156,7 @@ export function AdminEventsClient() {
       {toast && (
         <div
           role="status"
-          className="fixed right-5 bottom-6 z-50 rounded-full border border-[var(--accent-border)] bg-[var(--glass-surface-strong)] px-4 py-2 text-xs font-medium shadow-lg backdrop-blur-xl"
+          className="fixed left-4 right-4 bottom-24 z-50 rounded-full border border-[var(--accent-border)] bg-[var(--glass-surface-strong)] px-4 py-2 text-center text-xs font-medium shadow-lg backdrop-blur-xl sm:left-auto sm:right-6 sm:w-auto sm:text-left"
         >
           {toast}
         </div>
@@ -208,9 +208,16 @@ export function AdminEventsClient() {
       )}
 
       <div className="liquid-card space-y-3 p-5">
-        <h2 className="flex items-center gap-2 text-sm font-semibold text-[var(--text-primary)]">
-          <Calendar className="h-4 w-4 text-[var(--accent)]" /> Events ({events.length}) — Super Admin control
-        </h2>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="flex items-center gap-2 text-sm font-semibold text-[var(--text-primary)]">
+            <Calendar className="h-4 w-4 text-[var(--accent)]" /> Events ({events.length}) — Super Admin control
+          </h2>
+          {!isSuperAdmin && (
+            <span className="rounded-full border border-amber-500/35 bg-amber-500/12 px-2.5 py-0.5 text-[10px] font-semibold text-amber-700 dark:text-amber-300">
+              View only · Super Admin required
+            </span>
+          )}
+        </div>
         {loading ? (
           <div className="space-y-2">
             <div className="liquid-skeleton h-14 rounded-xl" />
@@ -230,36 +237,42 @@ export function AdminEventsClient() {
                   {ev.organizer_name} · {ev.visibility || 'college'} · {ev.city_name}, {ev.state_name} · {ev.start_date} · {ev.status || ev.moderation_status}
                 </p>
               </div>
-              <div className="flex flex-wrap gap-2">
-                <button
-                  type="button"
-                  disabled={busy}
-                  onClick={() => void actEvent(ev.id, 'published')}
-                  className="inline-flex items-center gap-1 rounded-full bg-emerald-600 px-3 py-1 font-semibold text-white transition-opacity hover:opacity-90 disabled:opacity-60"
-                >
-                  <Check className="h-3 w-3" /> Publish
-                </button>
-                <button
-                  type="button"
-                  disabled={busy}
-                  onClick={() =>
-                    setConfirmAction({ entity: 'event', id: ev.id, title: ev.title, status: 'cancelled' })
-                  }
-                  className="inline-flex items-center gap-1 rounded-full border border-amber-500/40 px-3 py-1 font-semibold text-amber-700 hover:bg-amber-500/10 disabled:opacity-60 dark:text-amber-300"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="button"
-                  disabled={busy}
-                  onClick={() =>
-                    setConfirmAction({ entity: 'event', id: ev.id, title: ev.title, status: 'archived' })
-                  }
-                  className="inline-flex items-center gap-1 rounded-full border border-red-500/40 px-3 py-1 font-semibold text-red-600 hover:bg-red-500/10 disabled:opacity-60 dark:text-red-300"
-                >
-                  <X className="h-3 w-3" /> Archive
-                </button>
-              </div>
+              {isSuperAdmin ? (
+                <div className="flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() => void actEvent(ev.id, 'published')}
+                    className="inline-flex items-center gap-1 rounded-full bg-emerald-600 px-3 py-1 font-semibold text-white transition-opacity hover:opacity-90 disabled:opacity-60"
+                  >
+                    <Check className="h-3 w-3" /> Publish
+                  </button>
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() =>
+                      setConfirmAction({ entity: 'event', id: ev.id, title: ev.title, status: 'cancelled' })
+                    }
+                    className="inline-flex items-center gap-1 rounded-full border border-amber-500/40 px-3 py-1 font-semibold text-amber-700 hover:bg-amber-500/10 disabled:opacity-60 dark:text-amber-300"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() =>
+                      setConfirmAction({ entity: 'event', id: ev.id, title: ev.title, status: 'archived' })
+                    }
+                    className="inline-flex items-center gap-1 rounded-full border border-red-500/40 px-3 py-1 font-semibold text-red-600 hover:bg-red-500/10 disabled:opacity-60 dark:text-red-300"
+                  >
+                    <X className="h-3 w-3" /> Archive
+                  </button>
+                </div>
+              ) : (
+                <span className="rounded-full border border-[var(--glass-stroke)] bg-[var(--glass-surface)] px-2.5 py-1 text-[10px] font-medium text-[var(--text-muted)]">
+                  Read-only
+                </span>
+              )}
             </div>
           ))
         )}

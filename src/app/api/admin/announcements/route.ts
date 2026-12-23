@@ -36,9 +36,47 @@ export async function POST(request: Request) {
       ? new Date(parsed.data.expiresAt).toISOString()
       : null;
 
+  let resolvedBranchId: string | null = parsed.data.branchId || null;
+  if (resolvedBranchId) {
+    const selectedBranchRes = await supabaseRestRequest<
+      { id: string; college_id: string; code: string; name: string }[]
+    >(
+      `/branches?id=eq.${encodeURIComponent(resolvedBranchId)}&select=id,college_id,code,name&limit=1`,
+      { useServiceRole: true },
+    );
+    const selectedBranch = selectedBranchRes.data?.[0];
+    if (!selectedBranch) {
+      return NextResponse.json({ error: 'Selected branch was not found.' }, { status: 400 });
+    }
+    if (selectedBranch.college_id !== auth.ctx.college.id) {
+      const targetBranchRes = await supabaseRestRequest<{ id: string; code: string; name: string }[]>(
+        `/branches?college_id=eq.${encodeURIComponent(auth.ctx.college.id)}&is_active=eq.true&select=id,code,name&limit=50`,
+        { useServiceRole: true },
+      );
+      const normCode = selectedBranch.code.trim().toUpperCase();
+      const altCode = normCode === 'EC' ? 'ECE' : normCode === 'ECE' ? 'EC' : normCode;
+      const normName = selectedBranch.name.trim().toLowerCase();
+      const matched = (targetBranchRes.data ?? []).find(
+        (b) =>
+          b.code.trim().toUpperCase() === normCode ||
+          b.code.trim().toUpperCase() === altCode ||
+          b.name.trim().toLowerCase() === normName,
+      );
+      if (!matched) {
+        return NextResponse.json(
+          {
+            error: `Selected branch (${selectedBranch.name}) is not configured under ${auth.ctx.college.shortName}.`,
+          },
+          { status: 400 },
+        );
+      }
+      resolvedBranchId = matched.id;
+    }
+  }
+
   const fullBody = {
     college_id: auth.ctx.college.id,
-    branch_id: parsed.data.branchId || null,
+    branch_id: resolvedBranchId,
     semester_id: parsed.data.semesterId ?? null,
     title: parsed.data.title,
     body: parsed.data.body,
@@ -63,7 +101,7 @@ export async function POST(request: Request) {
       prefer: 'return=representation',
       body: {
         college_id: auth.ctx.college.id,
-        branch_id: parsed.data.branchId || null,
+        branch_id: resolvedBranchId,
         semester_id: parsed.data.semesterId ?? null,
         title: parsed.data.title,
         body: parsed.data.body,
@@ -88,7 +126,7 @@ export async function POST(request: Request) {
     targetId: res.data[0].id,
     reason: parsed.data.title,
     metadata: {
-      branchId: parsed.data.branchId ?? null,
+      branchId: resolvedBranchId,
       semesterId: parsed.data.semesterId ?? null,
       isPublished: parsed.data.isPublished,
     },

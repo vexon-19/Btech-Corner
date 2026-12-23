@@ -42,12 +42,16 @@ export async function PATCH(
     reviewed_at: new Date().toISOString(),
   };
 
-  let res = await supabaseRestRequest(`/reports?id=eq.${encodeURIComponent(id)}`, {
-    method: 'PATCH',
-    useServiceRole: true,
-    expectedErrorCodes: ['42703', 'PGRST204', '23514'],
-    body: fullPatch,
-  });
+  let res = await supabaseRestRequest<{ id: string }[]>(
+    `/reports?id=eq.${encodeURIComponent(id)}&select=id`,
+    {
+      method: 'PATCH',
+      useServiceRole: true,
+      prefer: 'return=representation',
+      expectedErrorCodes: ['42703', 'PGRST204', '23514'],
+      body: fullPatch,
+    },
+  );
 
   // Fallback compatibility if 0008 report schema expansion hasn't run yet
   if (res.error && (res.code === '42703' || res.code === 'PGRST204' || res.code === '23514')) {
@@ -55,20 +59,27 @@ export async function PATCH(
       parsed.data.status === 'resolved' || parsed.data.status === 'dismissed'
         ? parsed.data.status
         : 'open';
-    res = await supabaseRestRequest(`/reports?id=eq.${encodeURIComponent(id)}`, {
-      method: 'PATCH',
-      useServiceRole: true,
-      body: {
-        status: legacyStatus,
-        resolution_notes: parsed.data.resolutionNotes || null,
-        reviewed_by: auth.ctx.userId,
-        reviewed_at: new Date().toISOString(),
+    res = await supabaseRestRequest<{ id: string }[]>(
+      `/reports?id=eq.${encodeURIComponent(id)}&select=id`,
+      {
+        method: 'PATCH',
+        useServiceRole: true,
+        prefer: 'return=representation',
+        body: {
+          status: legacyStatus,
+          resolution_notes: parsed.data.resolutionNotes || null,
+          reviewed_by: auth.ctx.userId,
+          reviewed_at: new Date().toISOString(),
+        },
       },
-    });
+    );
   }
 
   if (res.error) {
     return NextResponse.json({ error: res.error }, { status: 500 });
+  }
+  if (!res.data || res.data.length === 0) {
+    return NextResponse.json({ error: 'Report not found.' }, { status: 404 });
   }
 
   await recordAdminAuditLog({

@@ -76,7 +76,7 @@ export async function PATCH(request: Request) {
       `/campus_events?id=eq.${encodeURIComponent(body.id)}&select=id`,
       {
         method: 'PATCH',
-        accessToken: guard.ctx.accessToken,
+        useServiceRole: true,
         prefer: 'return=representation',
         body: patch,
       },

@@ -7,7 +7,7 @@ import type {
   StateOption,
 } from '@/types/auth';
 import { isSupabaseAdminConfigured, isSupabaseConfigured } from '@/lib/supabase/config';
-import { supabaseRestRequest } from '@/lib/supabase/rest';
+import { fetchAllSupabaseRows, supabaseRestRequest } from '@/lib/supabase/rest';
 
 const DEFAULT_COLLEGE_ID = '00000000-0000-4000-8000-000000000001';
 
@@ -105,25 +105,25 @@ interface CatalogQueryBundle {
 }
 
 async function fetchCollegesWithCompat(useServiceRole: boolean) {
-  const extended = await supabaseRestRequest<DbCollegeRow[]>(
-    '/colleges?is_active=eq.true&order=name.asc&limit=500&select=id,code,name,short_name,city,state,country,university_id,website_url,logo_url,college_type,description,approval_status,is_active',
-    { useServiceRole, expectedErrorCodes: ['42703', 'PGRST204'] },
+  const extended = await fetchAllSupabaseRows<DbCollegeRow>(
+    '/colleges?is_active=eq.true&order=name.asc&select=id,code,name,short_name,city,state,country,university_id,website_url,logo_url,college_type,description,approval_status,is_active',
+    { useServiceRole, maxPages: 5, expectedErrorCodes: ['42703', 'PGRST204'] },
   );
   if (!extended.error || (extended.code !== '42703' && extended.code !== 'PGRST204')) {
     return extended;
   }
-  return supabaseRestRequest<DbCollegeRow[]>(
-    '/colleges?is_active=eq.true&order=name.asc&limit=500&select=id,code,name,short_name,city,state,is_active',
-    { useServiceRole },
+  return fetchAllSupabaseRows<DbCollegeRow>(
+    '/colleges?is_active=eq.true&order=name.asc&select=id,code,name,short_name,city,state,is_active',
+    { useServiceRole, maxPages: 5 },
   );
 }
 
 async function fetchCatalogTables(useServiceRole: boolean): Promise<CatalogQueryBundle> {
   const [collegesRes, branchesRes, semestersRes, statesRes, citiesRes] = await Promise.all([
     fetchCollegesWithCompat(useServiceRole),
-    supabaseRestRequest<DbBranchRow[]>(
-      '/branches?is_active=eq.true&order=display_order.asc,name.asc&limit=2000&select=id,college_id,code,name,short_name,total_semesters,is_active',
-      { useServiceRole },
+    fetchAllSupabaseRows<DbBranchRow>(
+      '/branches?is_active=eq.true&order=display_order.asc,name.asc&select=id,college_id,code,name,short_name,total_semesters,is_active',
+      { useServiceRole, maxPages: 5 },
     ),
     supabaseRestRequest<DbSemesterRow[]>(
       '/semesters?is_active=eq.true&order=number.asc&select=id,number,label,is_active',
@@ -133,9 +133,9 @@ async function fetchCatalogTables(useServiceRole: boolean): Promise<CatalogQuery
       '/indian_states?order=display_order.asc,name.asc&select=id,code,name,is_ut,display_order',
       { useServiceRole, expectedErrorCodes: ['42P01', 'PGRST205'] },
     ),
-    supabaseRestRequest<DbCityRow[]>(
-      '/indian_cities?order=name.asc&limit=2000&select=state_id,name',
-      { useServiceRole, expectedErrorCodes: ['42P01', 'PGRST205'] },
+    fetchAllSupabaseRows<DbCityRow>(
+      '/indian_cities?order=name.asc&select=state_id,name',
+      { useServiceRole, maxPages: 5, expectedErrorCodes: ['42P01', 'PGRST205'] },
     ),
   ]);
 

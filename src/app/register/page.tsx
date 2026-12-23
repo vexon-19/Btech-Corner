@@ -53,7 +53,7 @@ export default async function RegisterPage({ searchParams }: RegisterPageProps) 
     params.oauth_error || params.error_description || params.error || undefined;
 
   return (
-    <section className="relative overflow-hidden border-b border-[var(--glass-stroke)] py-14 lg:py-20">
+    <section className="relative overflow-x-clip border-b border-[var(--glass-stroke)] py-14 lg:py-20">
       <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden">
         <div className="absolute -top-24 -left-16 h-96 w-96 rounded-full bg-[var(--ambient-sky)] blur-3xl opacity-80" />
         <div className="absolute top-1/2 right-0 h-80 w-80 rounded-full bg-[var(--ambient-violet)] blur-3xl opacity-75" />

@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server';
 import { z } from 'zod';
 import { isSuperAdminRole, requireAdminApiContext } from '@/lib/admin-auth';
 import { recordAdminAuditLog } from '@/lib/admin-data';
-import { supabaseRestRequest } from '@/lib/supabase/rest';
+import { fetchAllSupabaseRows, supabaseRestRequest } from '@/lib/supabase/rest';
 
 export const dynamic = 'force-dynamic';
 
@@ -42,9 +42,9 @@ export async function GET() {
   if (!guard.ok) return guard.response;
 
   const [collegesRes, requestsRes, repsRes] = await Promise.all([
-    supabaseRestRequest<Record<string, unknown>[]>(
-      '/colleges?order=name.asc&limit=500&select=id,code,name,short_name,city,state,college_type,website_url,logo_url,approval_status,is_active,merged_into_id',
-      { useServiceRole: true, expectedErrorCodes: ['42703', 'PGRST204'] },
+    fetchAllSupabaseRows<Record<string, unknown>>(
+      '/colleges?order=name.asc&select=id,code,name,short_name,city,state,college_type,website_url,logo_url,approval_status,is_active,merged_into_id',
+      { useServiceRole: true, maxPages: 5, expectedErrorCodes: ['42703', 'PGRST204'] },
     ),
     supabaseRestRequest<Record<string, unknown>[]>(
       '/college_requests?order=created_at.desc&limit=200&select=*',
@@ -58,9 +58,9 @@ export async function GET() {
 
   let colleges = collegesRes.data ?? [];
   if (collegesRes.error) {
-    const legacy = await supabaseRestRequest<Record<string, unknown>[]>(
-      '/colleges?order=name.asc&limit=500&select=id,code,name,short_name,city,state,is_active',
-      { useServiceRole: true },
+    const legacy = await fetchAllSupabaseRows<Record<string, unknown>>(
+      '/colleges?order=name.asc&select=id,code,name,short_name,city,state,is_active',
+      { useServiceRole: true, maxPages: 5 },
     );
     if (legacy.error) {
       return NextResponse.json(
@@ -263,7 +263,7 @@ export async function PATCH(request: Request) {
     }
     const newCollegeId = colInsert.data[0].id;
 
-    // Seed default engineering branches so students can register immediately
+    // Seed all 10 standard engineering branches so students can register immediately
     const branchRes = await supabaseRestRequest('/branches', {
       method: 'POST',
       useServiceRole: true,
@@ -275,6 +275,10 @@ export async function PATCH(request: Request) {
         { college_id: newCollegeId, code: 'EE', name: 'Electrical Engineering', short_name: 'EE', total_semesters: 8, display_order: 4, is_active: true },
         { college_id: newCollegeId, code: 'ME', name: 'Mechanical Engineering', short_name: 'ME', total_semesters: 8, display_order: 5, is_active: true },
         { college_id: newCollegeId, code: 'CE', name: 'Civil Engineering', short_name: 'CE', total_semesters: 8, display_order: 6, is_active: true },
+        { college_id: newCollegeId, code: 'CSE-AIML', name: 'CSE (AI & Machine Learning)', short_name: 'CSE AI & ML', total_semesters: 8, display_order: 7, is_active: true },
+        { college_id: newCollegeId, code: 'CSE-CYB', name: 'CSE (Cybersecurity)', short_name: 'CSE Cybersecurity', total_semesters: 8, display_order: 8, is_active: true },
+        { college_id: newCollegeId, code: 'CSE-DS', name: 'CSE (Data Science)', short_name: 'CSE Data Science', total_semesters: 8, display_order: 9, is_active: true },
+        { college_id: newCollegeId, code: 'CHE', name: 'Chemical Engineering', short_name: 'Chemical', total_semesters: 8, display_order: 10, is_active: true },
       ],
     });
     if (branchRes.error) {
@@ -360,8 +364,99 @@ export async function PATCH(request: Request) {
       return NextResponse.json({ error: 'Invalid college IDs.' }, { status: 400 });
     }
     const src = encodeURIComponent(body.sourceCollegeId);
-    const [profRes, discRes, colRes] = await Promise.all([
+    const tgt = encodeURIComponent(body.targetCollegeId);
+
+    // Build source -> target branch mapping so college-bound branch FKs stay consistent
+    const [srcBranchesRes, tgtBranchesRes] = await Promise.all([
+      supabaseRestRequest<{ id: string; code: string; name: string }[]>(
+        `/branches?college_id=eq.${src}&select=id,code,name&limit=100`,
+        { useServiceRole: true },
+      ),
+      supabaseRestRequest<{ id: string; code: string; name: string }[]>(
+        `/branches?college_id=eq.${tgt}&is_active=eq.true&select=id,code,name&limit=100`,
+        { useServiceRole: true },
+      ),
+    ]);
+    const tgtByCode = new Map<string, string>();
+    const tgtByName = new Map<string, string>();
+    for (const tb of tgtBranchesRes.data ?? []) {
+      const code = tb.code.trim().toUpperCase();
+      tgtByCode.set(code, tb.id);
+      if (code === 'EC') tgtByCode.set('ECE', tb.id);
+      if (code === 'ECE') tgtByCode.set('EC', tb.id);
+      tgtByName.set(tb.name.trim().toLowerCase(), tb.id);
+    }
+    const fallbackTargetBranchId = tgtBranchesRes.data?.[0]?.id ?? null;
+
+    // Remap branch_id on profiles, resources, discussions, announcements, subjects, college_representatives
+    for (const sb of srcBranchesRes.data ?? []) {
+      const mappedBranchId =
+        tgtByCode.get(sb.code.trim().toUpperCase()) ??
+        tgtByName.get(sb.name.trim().toLowerCase()) ??
+        fallbackTargetBranchId;
+      if (!mappedBranchId || mappedBranchId === sb.id) continue;
+      const sbEnc = encodeURIComponent(sb.id);
+      await Promise.all([
+        supabaseRestRequest(`/profiles?college_id=eq.${src}&branch_id=eq.${sbEnc}`, {
+          method: 'PATCH',
+          useServiceRole: true,
+          prefer: 'return=minimal',
+          body: { college_id: body.targetCollegeId, branch_id: mappedBranchId },
+        }),
+        supabaseRestRequest(`/resources?college_id=eq.${src}&branch_id=eq.${sbEnc}`, {
+          method: 'PATCH',
+          useServiceRole: true,
+          prefer: 'return=minimal',
+          body: { college_id: body.targetCollegeId, branch_id: mappedBranchId },
+        }),
+        supabaseRestRequest(`/discussions?college_id=eq.${src}&branch_id=eq.${sbEnc}`, {
+          method: 'PATCH',
+          useServiceRole: true,
+          prefer: 'return=minimal',
+          body: { college_id: body.targetCollegeId, branch_id: mappedBranchId },
+        }),
+        supabaseRestRequest(`/announcements?college_id=eq.${src}&branch_id=eq.${sbEnc}`, {
+          method: 'PATCH',
+          useServiceRole: true,
+          prefer: 'return=minimal',
+          body: { college_id: body.targetCollegeId, branch_id: mappedBranchId },
+        }),
+        supabaseRestRequest(`/subjects?college_id=eq.${src}&branch_id=eq.${sbEnc}`, {
+          method: 'PATCH',
+          useServiceRole: true,
+          prefer: 'return=minimal',
+          body: { college_id: body.targetCollegeId, branch_id: mappedBranchId },
+        }),
+        supabaseRestRequest(`/college_representatives?college_id=eq.${src}&branch_id=eq.${sbEnc}`, {
+          method: 'PATCH',
+          useServiceRole: true,
+          prefer: 'return=minimal',
+          expectedErrorCodes: ['23505'],
+          body: { college_id: body.targetCollegeId, branch_id: mappedBranchId },
+        }),
+      ]);
+    }
+
+    const [
+      profRes,
+      resMoveRes,
+      discRes,
+      annRes,
+      privRes,
+      subjRes,
+      repRes,
+      eventRes,
+      oppRes,
+      teamRes,
+      colRes,
+    ] = await Promise.all([
       supabaseRestRequest(`/profiles?college_id=eq.${src}`, {
+        method: 'PATCH',
+        useServiceRole: true,
+        prefer: 'return=minimal',
+        body: { college_id: body.targetCollegeId },
+      }),
+      supabaseRestRequest(`/resources?college_id=eq.${src}`, {
         method: 'PATCH',
         useServiceRole: true,
         prefer: 'return=minimal',
@@ -371,6 +466,53 @@ export async function PATCH(request: Request) {
         method: 'PATCH',
         useServiceRole: true,
         prefer: 'return=minimal',
+        body: { college_id: body.targetCollegeId },
+      }),
+      supabaseRestRequest(`/announcements?college_id=eq.${src}`, {
+        method: 'PATCH',
+        useServiceRole: true,
+        prefer: 'return=minimal',
+        body: { college_id: body.targetCollegeId },
+      }),
+      supabaseRestRequest(`/student_private_details?college_id=eq.${src}`, {
+        method: 'PATCH',
+        useServiceRole: true,
+        prefer: 'return=minimal',
+        expectedErrorCodes: ['23505'],
+        body: { college_id: body.targetCollegeId },
+      }),
+      supabaseRestRequest(`/subjects?college_id=eq.${src}`, {
+        method: 'PATCH',
+        useServiceRole: true,
+        prefer: 'return=minimal',
+        body: { college_id: body.targetCollegeId },
+      }),
+      supabaseRestRequest(`/college_representatives?college_id=eq.${src}`, {
+        method: 'PATCH',
+        useServiceRole: true,
+        prefer: 'return=minimal',
+        expectedErrorCodes: ['23505'],
+        body: { college_id: body.targetCollegeId },
+      }),
+      supabaseRestRequest(`/campus_events?college_id=eq.${src}`, {
+        method: 'PATCH',
+        useServiceRole: true,
+        prefer: 'return=minimal',
+        expectedErrorCodes: ['42P01', 'PGRST205'],
+        body: { college_id: body.targetCollegeId },
+      }),
+      supabaseRestRequest(`/opportunities?college_id=eq.${src}`, {
+        method: 'PATCH',
+        useServiceRole: true,
+        prefer: 'return=minimal',
+        expectedErrorCodes: ['42P01', 'PGRST205'],
+        body: { college_id: body.targetCollegeId },
+      }),
+      supabaseRestRequest(`/teams?college_id=eq.${src}`, {
+        method: 'PATCH',
+        useServiceRole: true,
+        prefer: 'return=minimal',
+        expectedErrorCodes: ['42P01', 'PGRST205'],
         body: { college_id: body.targetCollegeId },
       }),
       supabaseRestRequest<{ id: string }[]>(`/colleges?id=eq.${src}&select=id`, {
@@ -384,15 +526,27 @@ export async function PATCH(request: Request) {
         },
       }),
     ]);
-    if (profRes.error || discRes.error || colRes.error || !colRes.data?.length) {
+    const mergeErr =
+      profRes.error ||
+      resMoveRes.error ||
+      discRes.error ||
+      annRes.error ||
+      (privRes.error && privRes.code !== '23505' ? privRes.error : null) ||
+      subjRes.error ||
+      (repRes.error && repRes.code !== '23505' ? repRes.error : null) ||
+      (eventRes.error && eventRes.code !== '42P01' && eventRes.code !== 'PGRST205'
+        ? eventRes.error
+        : null) ||
+      (oppRes.error && oppRes.code !== '42P01' && oppRes.code !== 'PGRST205'
+        ? oppRes.error
+        : null) ||
+      (teamRes.error && teamRes.code !== '42P01' && teamRes.code !== 'PGRST205'
+        ? teamRes.error
+        : null) ||
+      colRes.error;
+    if (mergeErr || !colRes.data?.length) {
       return NextResponse.json(
-        {
-          error:
-            profRes.error ||
-            discRes.error ||
-            colRes.error ||
-            'Source college record not found.',
-        },
+        { error: mergeErr || 'Source college record not found.' },
         { status: 500 },
       );
     }

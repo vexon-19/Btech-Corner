@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { checkRateLimit, getClientIp } from '@/lib/rate-limit';
+import { checkRateLimit } from '@/lib/rate-limit';
 import { planShreeActions } from '@/lib/shree/actions';
 import { gatherShreeLiveContext } from '@/lib/shree/live-context';
 import { retrieveRelevantKnowledge } from '@/lib/shree/retrieval';
@@ -7,6 +7,7 @@ import {
   buildShreeSystemPrompt,
   getShreeSettings,
   recordShreeUsageLog,
+  redactKeyFromText,
   resolveShreeProvider,
   ShreeProviderError,
   streamShreeResponse,
@@ -45,12 +46,12 @@ export async function POST(request: Request) {
     );
   }
 
-  const rateKey = authCtx ? `shree:user:${authCtx.userId}` : `shree:ip:${getClientIp(request)}`;
-  const rate = checkRateLimit(rateKey, authCtx ? 25 : 12, 5 * 60 * 1000);
+  const rateKey = `shree:user:${authCtx.userId}`;
+  const rate = checkRateLimit(rateKey, 25, 5 * 60 * 1000);
   if (!rate.allowed) {
     await recordShreeUsageLog({
-      userId: authCtx?.userId ?? null,
-      isAuthenticated: Boolean(authCtx),
+      userId: authCtx.userId,
+      isAuthenticated: true,
       provider: 'rate_limiter',
       model: 'guard',
       status: 'rate_limited',
@@ -208,11 +209,17 @@ export async function POST(request: Request) {
       );
       if (!createConv.error && createConv.data?.[0]?.id) {
         conversationId = createConv.data[0].id;
+      } else if (createConv.error && createConv.code !== '42P01' && createConv.code !== 'PGRST205') {
+        console.error('[BTech Corner SHREE History Save Error]', {
+          role: 'conversation',
+          code: createConv.code,
+          status: createConv.status,
+        });
       }
     }
 
     if (conversationId) {
-      await supabaseRestRequest('/shree_messages', {
+      const saveUserRes = await supabaseRestRequest('/shree_messages', {
         method: 'POST',
         accessToken: authCtx.accessToken,
         prefer: 'return=minimal',
@@ -225,44 +232,61 @@ export async function POST(request: Request) {
           matched_resources: [],
         },
       });
+      if (saveUserRes.error && saveUserRes.code !== '42P01' && saveUserRes.code !== 'PGRST205') {
+        console.error('[BTech Corner SHREE History Save Error]', {
+          role: 'user',
+          code: saveUserRes.code,
+          status: saveUserRes.status,
+        });
+      }
     }
   }
 
   const stream = new ReadableStream<Uint8Array>({
     async start(controller) {
+      let streamClosed = false;
+      const safeEnqueue = (event: string, data: unknown) => {
+        if (streamClosed || request.signal.aborted) return;
+        try {
+          controller.enqueue(encodeSseEvent(event, data));
+        } catch {
+          streamClosed = true;
+        }
+      };
+      let activeModel = provider.modelName;
+
       try {
-        controller.enqueue(
-          encodeSseEvent('meta', {
-            conversationId,
-            providerLabel: provider.providerLabel,
-            personalized: Boolean(authCtx),
-            knowledgeDocs: retrievedDocs.map((d) => d.docId),
-          }),
-        );
+        safeEnqueue('meta', {
+          conversationId,
+          providerLabel: provider.providerLabel,
+          personalized: true,
+          knowledgeDocs: retrievedDocs.map((d) => d.docId),
+        });
 
         if (matchedResources.length > 0) {
-          controller.enqueue(encodeSseEvent('resources', { resources: matchedResources }));
+          safeEnqueue('resources', { resources: matchedResources });
         }
 
         if (suggestedActions.length > 0) {
-          controller.enqueue(encodeSseEvent('actions', { actions: suggestedActions }));
+          safeEnqueue('actions', { actions: suggestedActions });
         }
 
-        const { fullText } = await streamShreeResponse({
+        const { fullText, usedModel } = await streamShreeResponse({
           provider,
           systemPrompt,
           messages: turns,
           abortSignal: request.signal,
           callbacks: {
             onDelta(deltaText) {
-              controller.enqueue(encodeSseEvent('delta', { text: deltaText }));
+              safeEnqueue('delta', { text: deltaText });
             },
           },
         });
+        activeModel = usedModel || provider.modelName;
 
         const trimmedOutput = fullText.trim();
-        if (authCtx && conversationId && trimmedOutput) {
-          await supabaseRestRequest('/shree_messages', {
+        if (conversationId && trimmedOutput) {
+          const saveRes = await supabaseRestRequest('/shree_messages', {
             method: 'POST',
             accessToken: authCtx.accessToken,
             prefer: 'return=minimal',
@@ -275,13 +299,20 @@ export async function POST(request: Request) {
               matched_resources: matchedResources,
             },
           });
+          if (saveRes.error && saveRes.code !== '42P01' && saveRes.code !== 'PGRST205') {
+            console.error('[BTech Corner SHREE History Save Error]', {
+              role: 'assistant',
+              code: saveRes.code,
+              status: saveRes.status,
+            });
+          }
         }
 
         await recordShreeUsageLog({
-          userId: authCtx?.userId ?? null,
-          isAuthenticated: Boolean(authCtx),
+          userId: authCtx.userId,
+          isAuthenticated: true,
           provider: provider.provider,
-          model: provider.modelName,
+          model: activeModel,
           status: 'success',
           latencyMs: Date.now() - startMs,
           resourcesMatched: matchedResources.length,
@@ -289,13 +320,11 @@ export async function POST(request: Request) {
           responseChars: trimmedOutput.length,
         });
 
-        controller.enqueue(
-          encodeSseEvent('done', {
-            conversationId,
-            resourcesCount: matchedResources.length,
-            actionsCount: suggestedActions.length,
-          }),
-        );
+        safeEnqueue('done', {
+          conversationId,
+          resourcesCount: matchedResources.length,
+          actionsCount: suggestedActions.length,
+        });
       } catch (err) {
         const errorCode =
           err instanceof ShreeProviderError
@@ -303,6 +332,17 @@ export async function POST(request: Request) {
             : err instanceof Error && err.name === 'TimeoutError'
               ? 'AI_TIMEOUT'
               : 'AI_STREAM_FAILED';
+
+        const upstreamStatus =
+          err instanceof ShreeProviderError ? err.upstreamStatus : undefined;
+        const attemptedModel =
+          err instanceof ShreeProviderError && err.attemptedModel
+            ? err.attemptedModel
+            : activeModel;
+        const logErrorCode =
+          errorCode === 'AI_UPSTREAM_ERROR' && upstreamStatus
+            ? `AI_UPSTREAM_${upstreamStatus}`
+            : errorCode;
 
         const safeMessage =
           errorCode === 'AI_QUOTA_EXCEEDED'
@@ -320,27 +360,38 @@ export async function POST(request: Request) {
                     : 'SHREE encountered a temporary connection error with the AI service.';
 
         console.error('[BTech Corner SHREE AI Error]', {
-          code: errorCode,
+          code: logErrorCode,
           provider: provider.provider,
-          model: provider.modelName,
-          message: err instanceof Error ? err.message : 'Unknown error',
+          model: attemptedModel,
+          upstreamStatus,
+          message: redactKeyFromText(
+            err instanceof Error ? err.message : 'Unknown error',
+            provider.apiKey,
+          ),
         });
 
         await recordShreeUsageLog({
-          userId: authCtx?.userId ?? null,
-          isAuthenticated: Boolean(authCtx),
+          userId: authCtx.userId,
+          isAuthenticated: true,
           provider: provider.provider,
-          model: provider.modelName,
+          model: attemptedModel,
           status: 'error',
-          errorCode,
+          errorCode: logErrorCode,
           latencyMs: Date.now() - startMs,
           resourcesMatched: matchedResources.length,
           promptChars: lastTurn.content.length,
         });
 
-        controller.enqueue(encodeSseEvent('error', { code: errorCode, error: safeMessage }));
+        safeEnqueue('error', { code: errorCode, error: safeMessage });
       } finally {
-        controller.close();
+        if (!streamClosed) {
+          streamClosed = true;
+          try {
+            controller.close();
+          } catch {
+            // Stream already closed by client disconnect
+          }
+        }
       }
     },
   });

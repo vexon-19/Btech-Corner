@@ -3,7 +3,9 @@ import { requireAdminApiContext } from '@/lib/admin-auth';
 import { getAdminStudentsList } from '@/lib/admin-data';
 
 function escapeCsvCell(value: unknown): string {
-  const str = String(value ?? '');
+  const raw = String(value ?? '');
+  // Neutralize spreadsheet formula injection for untrusted text cells
+  const str = /^[=+\-@\t\r]/.test(raw) ? `'${raw}` : raw;
   if (str.includes(',') || str.includes('"') || str.includes('\n')) {
     return `"${str.replace(/"/g, '""')}"`;
   }
@@ -17,6 +19,10 @@ export async function GET(request: Request) {
   const { searchParams } = new URL(request.url);
   const q = (searchParams.get('q') || '').trim().toLowerCase();
   const branchId = searchParams.get('branchId') || '';
+  const branchIdsParam = (searchParams.get('branchIds') || '')
+    .split(',')
+    .map((s) => s.trim())
+    .filter(Boolean);
   const semesterId = Number(searchParams.get('semesterId') || '0');
   const status = searchParams.get('status') || 'all';
   const exportFormat = searchParams.get('export');
@@ -33,7 +39,10 @@ export async function GET(request: Request) {
         (s.enrollmentNumber && s.enrollmentNumber.toLowerCase().includes(q)),
     );
   }
-  if (branchId) {
+  if (branchIdsParam.length > 0) {
+    const allowed = new Set(branchIdsParam);
+    students = students.filter((s) => allowed.has(s.branchId));
+  } else if (branchId) {
     students = students.filter((s) => s.branchId === branchId);
   }
   if (semesterId > 0) {

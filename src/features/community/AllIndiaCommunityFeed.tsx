@@ -305,7 +305,7 @@ export function AllIndiaCommunityFeed({
       {toast && (
         <div
           role="status"
-          className="fixed right-5 bottom-6 z-50 rounded-full border border-[var(--accent-border)] bg-[var(--glass-surface-strong)] px-4 py-2 text-xs font-medium text-[var(--text-primary)] shadow-lg backdrop-blur-xl"
+          className="fixed left-4 right-4 bottom-24 z-50 rounded-full border border-[var(--accent-border)] bg-[var(--glass-surface-strong)] px-4 py-2 text-center text-xs font-medium text-[var(--text-primary)] shadow-lg backdrop-blur-xl sm:left-auto sm:right-6 sm:w-auto sm:text-left"
         >
           {toast}
         </div>

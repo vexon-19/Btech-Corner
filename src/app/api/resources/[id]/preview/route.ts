@@ -175,17 +175,17 @@ export async function GET(
             error: signed.error.slice(0, 200),
           })}`,
         );
+      } else {
+        await logResourceAccess({
+          resourceId: raw.id,
+          userId: ctx.userId,
+          accessMode: 'preview',
+          outcome: 'allowed',
+          reasonCode: `PREVIEW_${detected.toUpperCase()}`,
+          ipHash: clientMeta.ipHash,
+          userAgent: clientMeta.userAgent,
+        });
       }
-
-      await logResourceAccess({
-        resourceId: raw.id,
-        userId: ctx.userId,
-        accessMode: 'preview',
-        outcome: 'allowed',
-        reasonCode: `PREVIEW_${detected.toUpperCase()}`,
-        ipHash: clientMeta.ipHash,
-        userAgent: clientMeta.userAgent,
-      });
 
       return NextResponse.json(
         {

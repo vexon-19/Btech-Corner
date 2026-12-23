@@ -137,7 +137,7 @@ export function AdminRepresentativesClient() {
       if (q.trim()) sp.set('q', q.trim());
       if (collegeFilter) sp.set('collegeId', collegeFilter);
       if (universityFilter) sp.set('universityId', universityFilter);
-      if (branchFilter) sp.set('branchId', branchFilter);
+      if (branchFilter) sp.set('branchIds', branchFilter);
       if (roleFilter) sp.set('role', roleFilter);
 
       const res = await fetch(`/api/admin/representatives?${sp.toString()}`, {
@@ -305,7 +305,7 @@ export function AdminRepresentativesClient() {
         <div
           role="status"
           className={cn(
-            'fixed right-5 bottom-6 z-50 rounded-full border px-4 py-2 text-xs font-medium shadow-lg backdrop-blur-xl',
+            'fixed left-4 right-4 bottom-24 z-50 rounded-full border px-4 py-2 text-center text-xs font-medium shadow-lg backdrop-blur-xl sm:left-auto sm:right-6 sm:w-auto sm:text-left',
             toast.type === 'err'
               ? 'border-red-500/40 bg-red-500/15 text-red-700 dark:text-red-300'
               : 'border-[var(--accent-border)] bg-[var(--glass-surface-strong)] text-[var(--text-primary)]',
@@ -400,7 +400,7 @@ export function AdminRepresentativesClient() {
                 collegeId: b.college_id,
               })),
             ).map((b) => (
-              <option key={b.key} value={b.id}>
+              <option key={b.key} value={b.branchIds.join(',')}>
                 {b.name}
               </option>
             ))}

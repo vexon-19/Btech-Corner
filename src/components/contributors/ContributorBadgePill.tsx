@@ -1,6 +1,6 @@
 import React from 'react';
 import { Award, BookOpenCheck, Crown, HeartHandshake } from 'lucide-react';
-import { BADGE_BY_SLUG } from '@/lib/contributors';
+import { BADGE_BY_SLUG } from '@/data/contributor-badges';
 import type { ContributorBadgeSlug } from '@/types/community';
 import { cn } from '@/lib/utils';
 

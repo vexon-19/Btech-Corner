@@ -77,12 +77,18 @@ export function AdminAnnouncementsView({
 
   const refreshAnnouncements = async () => {
     setNowMs(Date.now());
-    const res = await fetch('/api/admin/announcements', { cache: 'no-store' });
-    if (res.ok) {
+    try {
+      const res = await fetch('/api/admin/announcements', { cache: 'no-store' });
+      if (!res.ok) {
+        setToast({ type: 'err', text: 'Could not refresh announcements list.' });
+        return;
+      }
       const json = (await res.json()) as {
         announcements: AdminAnnouncementItem[];
       };
       setAnnouncements(json.announcements);
+    } catch {
+      setToast({ type: 'err', text: 'Network error while refreshing announcements.' });
     }
   };
 

@@ -533,7 +533,7 @@ export function ResourceLibraryBrowser({
                 <button
                   type="button"
                   onClick={() => handleScopeSwitch('all')}
-                  className="rounded-full bg-[var(--accent)] px-3 py-1 font-semibold text-white"
+                  className="rounded-full bg-[var(--accent)] px-3 py-1 font-semibold text-[var(--accent-foreground)]"
                 >
                   Browse All Resources
                 </button>

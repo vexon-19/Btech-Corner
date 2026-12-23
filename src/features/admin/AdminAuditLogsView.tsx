@@ -41,7 +41,10 @@ export function AdminAuditLogsView({
   const filtered = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     return logs.filter((log) => {
-      if (actionGroup && !log.action.startsWith(actionGroup)) return false;
+      if (actionGroup) {
+        const prefixes = actionGroup.split(',').filter(Boolean);
+        if (!prefixes.some((p) => log.action.startsWith(p))) return false;
+      }
       if (q) {
         const matches =
           log.actorName.toLowerCase().includes(q) ||
@@ -152,11 +155,18 @@ export function AdminAuditLogsView({
             <option value="admin.">Admin Logins & Security</option>
             <option value="student.">Student Suspensions & Restores</option>
             <option value="resource.">Resource Approvals & Deletions</option>
-            <option value="community.">Community Moderation</option>
+            <option value="discussion.,comment.">Community Moderation</option>
             <option value="report.">Reports Center Actions</option>
+            <option value="bug_report.">Bug Reports</option>
             <option value="announcement.">Announcements</option>
+            <option value="college.,college_request.">Colleges & Directory</option>
+            <option value="college_rep.,rep.">College Representatives</option>
+            <option value="event.,opportunity.">Events & Opportunities</option>
+            <option value="team.,project.">Teams & Projects</option>
+            <option value="verification.">Student Verification</option>
+            <option value="shree.">SHREE AI Admin</option>
             <option value="role.">Role Changes</option>
-            <option value="settings.">Platform Settings & Catalog</option>
+            <option value="catalog.,platform.">Platform Settings & Catalog</option>
           </select>
         </div>
       </section>

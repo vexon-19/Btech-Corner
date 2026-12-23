@@ -153,7 +153,10 @@ export function AdminOverviewView({
     {
       label: 'Active Branches',
       value: s.totalBranches,
-      sub: 'Configured academic departments',
+      sub:
+        s.totalBranchMappings && s.totalBranchMappings !== s.totalBranches
+          ? `${s.totalBranchMappings} college-branch mappings`
+          : 'Distinct canonical departments',
       icon: GraduationCap,
       href: '/admin/settings',
     },

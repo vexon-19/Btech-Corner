@@ -607,7 +607,7 @@ export function TeamWorkspaceView({
                 <Icon className="h-3.5 w-3.5" />
                 <span>{tab.label}</span>
                 {tab.badge !== undefined && tab.badge > 0 && (
-                  <span className="rounded-full bg-[var(--accent)] px-1.5 py-0.2 font-mono text-[10px] text-white">
+                  <span className="rounded-full bg-[var(--accent)] px-1.5 py-0.2 font-mono text-[10px] text-[var(--accent-foreground)]">
                     {tab.badge}
                   </span>
                 )}
@@ -1368,12 +1368,22 @@ export function TeamWorkspaceView({
                       <button
                         type="button"
                         onClick={async () => {
-                          await fetch(`/api/teams/${detail.team.id}/files/${f.id}`, {
-                            method: 'DELETE',
-                          });
-                          await refreshWorkspace();
+                          try {
+                            const res = await fetch(`/api/teams/${detail.team.id}/files/${f.id}`, {
+                              method: 'DELETE',
+                            });
+                            if (!res.ok) {
+                              const json = (await res.json().catch(() => ({}))) as { error?: string };
+                              setToast({ type: 'err', text: json.error || 'Could not delete file.' });
+                              return;
+                            }
+                            await refreshWorkspace();
+                          } catch {
+                            setToast({ type: 'err', text: 'Network error while deleting file.' });
+                          }
                         }}
-                        className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-red-500/30 bg-red-500/10 text-red-600"
+                        aria-label={`Delete file ${f.fileName}`}
+                        className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-red-500/30 bg-red-500/10 text-red-600 dark:text-red-400"
                       >
                         <Trash2 className="h-3.5 w-3.5" />
                       </button>

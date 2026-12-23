@@ -8,7 +8,7 @@ import {
   REP_PERMISSION_KEYS,
 } from '@/lib/college-reps';
 import { getSupabaseConfig } from '@/lib/supabase/config';
-import { supabaseRestRequest } from '@/lib/supabase/rest';
+import { fetchAllSupabaseRows, supabaseRestRequest } from '@/lib/supabase/rest';
 import { createClient } from '@supabase/supabase-js';
 
 export const dynamic = 'force-dynamic';
@@ -62,9 +62,14 @@ async function loadAuthEmailMap(): Promise<Map<string, string>> {
     const adminClient = createClient(cfg.url, cfg.serviceRoleKey, {
       auth: { persistSession: false, autoRefreshToken: false },
     });
-    const { data } = await adminClient.auth.admin.listUsers({ perPage: 200 });
-    for (const u of data?.users ?? []) {
-      if (u.id && u.email) map.set(u.id, u.email);
+    const perPage = 200;
+    for (let page = 1; page <= 15; page += 1) {
+      const { data, error } = await adminClient.auth.admin.listUsers({ page, perPage });
+      if (error || !data?.users?.length) break;
+      for (const u of data.users) {
+        if (u.id && u.email) map.set(u.id, u.email);
+      }
+      if (data.users.length < perPage) break;
     }
   } catch {
     // Non-fatal fallback: omit emails if Auth admin endpoint unavailable
@@ -81,47 +86,48 @@ export async function GET(request: Request) {
   const collegeFilter = searchParams.get('collegeId') ?? '';
   const universityFilter = searchParams.get('universityId') ?? '';
   const branchFilter = searchParams.get('branchId') ?? '';
+  const branchIdsFilter = (searchParams.get('branchIds') ?? '')
+    .split(',')
+    .map((s) => s.trim())
+    .filter(Boolean);
   const roleFilter = searchParams.get('role') ?? '';
 
   const [repsRes, profilesRes, collegesRes, universitiesRes, branchesRes, auditRes, emailMap] =
     await Promise.all([
       supabaseRestRequest<Record<string, unknown>[]>(
-        '/college_representatives?order=is_active.desc,created_at.desc&limit=300&select=id,college_id,branch_id,user_id,title,permissions,notes,is_active,assigned_by,created_at,updated_at,revoked_at,revoked_by,revoke_reason,colleges(id,name,short_name),branches(id,name,short_name),profiles!college_representatives_user_id_fkey(id,full_name,username,role,is_verified,college_name_raw,university_id)',
+        '/college_representatives?order=is_active.desc,created_at.desc&limit=500&select=id,college_id,branch_id,user_id,title,permissions,notes,is_active,assigned_by,created_at,updated_at,revoked_at,revoked_by,revoke_reason,colleges(id,name,short_name),branches(id,name,short_name),profiles!college_representatives_user_id_fkey(id,full_name,username,role,is_verified,college_name_raw,university_id)',
         { useServiceRole: true, expectedErrorCodes: ['42703', 'PGRST204'] },
       ),
-      supabaseRestRequest<
-        {
-          id: string;
-          full_name: string;
-          username: string | null;
-          role: string;
-          is_verified: boolean;
-          is_suspended: boolean;
-          college_id: string;
-          college_name_raw: string | null;
-          university_id: string | null;
-          branch_id: string;
-          colleges: { id: string; name: string; short_name: string } | null;
-          branches: { id: string; name: string; short_name: string } | null;
-          universities: { id: string; name: string; short_name: string } | null;
-        }[]
-      >(
-        '/profiles?order=created_at.desc&limit=300&select=id,full_name,username,role,is_verified,is_suspended,college_id,college_name_raw,university_id,branch_id,colleges(id,name,short_name),branches(id,name,short_name),universities(id,name,short_name)',
-        { useServiceRole: true, expectedErrorCodes: ['42703', 'PGRST204', 'PGRST200'] },
+      fetchAllSupabaseRows<{
+        id: string;
+        full_name: string;
+        username: string | null;
+        role: string;
+        is_verified: boolean;
+        is_suspended: boolean;
+        college_id: string;
+        college_name_raw: string | null;
+        university_id: string | null;
+        branch_id: string;
+        colleges: { id: string; name: string; short_name: string } | null;
+        branches: { id: string; name: string; short_name: string } | null;
+        universities: { id: string; name: string; short_name: string } | null;
+      }>(
+        '/profiles?order=created_at.desc&select=id,full_name,username,role,is_verified,is_suspended,college_id,college_name_raw,university_id,branch_id,colleges(id,name,short_name),branches(id,name,short_name),universities(id,name,short_name)',
+        { useServiceRole: true, maxPages: 5, expectedErrorCodes: ['42703', 'PGRST204', 'PGRST200'] },
       ),
-      supabaseRestRequest<{ id: string; name: string; short_name: string; is_active: boolean }[]>(
-        '/colleges?is_active=eq.true&order=name.asc&limit=500&select=id,name,short_name,is_active',
-        { useServiceRole: true },
+      fetchAllSupabaseRows<{ id: string; name: string; short_name: string; is_active: boolean }>(
+        '/colleges?is_active=eq.true&order=name.asc&select=id,name,short_name,is_active',
+        { useServiceRole: true, maxPages: 5 },
       ),
-      supabaseRestRequest<{ id: string; name: string; short_name: string }[]>(
-        '/universities?is_active=eq.true&order=name.asc&limit=300&select=id,name,short_name',
-        { useServiceRole: true, expectedErrorCodes: ['42P01', 'PGRST205'] },
+      fetchAllSupabaseRows<{ id: string; name: string; short_name: string }>(
+        '/universities?is_active=eq.true&order=name.asc&select=id,name,short_name',
+        { useServiceRole: true, maxPages: 5, expectedErrorCodes: ['42P01', 'PGRST205'] },
       ),
-      supabaseRestRequest<
-        { id: string; college_id: string; name: string; short_name: string }[]
-      >('/branches?is_active=eq.true&order=name.asc&limit=500&select=id,college_id,name,short_name', {
-        useServiceRole: true,
-      }),
+      fetchAllSupabaseRows<{ id: string; college_id: string; name: string; short_name: string }>(
+        '/branches?is_active=eq.true&order=name.asc&select=id,college_id,name,short_name',
+        { useServiceRole: true, maxPages: 5 },
+      ),
       supabaseRestRequest<
         {
           id: string;
@@ -172,7 +178,12 @@ export async function GET(request: Request) {
   if (universityFilter) {
     candidateList = candidateList.filter((u) => u.universityId === universityFilter);
   }
-  if (branchFilter) candidateList = candidateList.filter((u) => u.branchId === branchFilter);
+  if (branchIdsFilter.length > 0) {
+    const allowed = new Set(branchIdsFilter);
+    candidateList = candidateList.filter((u) => allowed.has(u.branchId));
+  } else if (branchFilter) {
+    candidateList = candidateList.filter((u) => u.branchId === branchFilter);
+  }
   if (roleFilter) candidateList = candidateList.filter((u) => u.role === roleFilter);
   if (q) {
     candidateList = candidateList.filter(

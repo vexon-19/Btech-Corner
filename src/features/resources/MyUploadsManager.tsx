@@ -152,18 +152,27 @@ export function MyUploadsManager({
     }
   };
 
-  const handleDelete = async (id: string) => {
-    if (!window.confirm('Delete this upload permanently? This removes the file from storage.')) {
-      return;
-    }
+  const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
 
-    const res = await fetch(`/api/resources/${id}`, { method: 'DELETE' });
-    if (res.ok) {
-      setUploads((prev) => prev.filter((item) => item.id !== id));
-      setFeedback('Upload deleted successfully.');
-    } else {
-      const json = (await res.json()) as { error?: string };
-      setFeedback(json.error || 'Could not delete upload.');
+  const handleDelete = async (id: string) => {
+    if (deletingId) return;
+    setDeletingId(id);
+    setFeedback(null);
+    try {
+      const res = await fetch(`/api/resources/${id}`, { method: 'DELETE' });
+      if (res.ok) {
+        setUploads((prev) => prev.filter((item) => item.id !== id));
+        setFeedback('Upload deleted successfully.');
+      } else {
+        const json = (await res.json().catch(() => ({}))) as { error?: string };
+        setFeedback(json.error || 'Could not delete upload.');
+      }
+    } catch {
+      setFeedback('Network error while deleting upload. Please try again.');
+    } finally {
+      setDeletingId(null);
+      setConfirmDeleteId(null);
     }
   };
 
@@ -511,11 +520,12 @@ export function MyUploadsManager({
 
                     <button
                       type="button"
-                      onClick={() => handleDelete(item.id)}
-                      className="inline-flex h-9 items-center gap-1.5 rounded-full border border-red-500/30 bg-red-500/8 px-3.5 text-xs font-medium text-red-600 hover:border-red-500/50 dark:text-red-400"
+                      disabled={deletingId === item.id}
+                      onClick={() => setConfirmDeleteId(item.id)}
+                      className="inline-flex h-9 items-center gap-1.5 rounded-full border border-red-500/30 bg-red-500/8 px-3.5 text-xs font-medium text-red-600 hover:border-red-500/50 disabled:opacity-50 dark:text-red-400"
                     >
                       <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
-                      <span>Delete</span>
+                      <span>{deletingId === item.id ? 'Deleting...' : 'Delete'}</span>
                     </button>
                   </div>
                 </div>
@@ -543,6 +553,42 @@ export function MyUploadsManager({
               </article>
             );
           })}
+        </div>
+      )}
+
+      {confirmDeleteId && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Confirm upload deletion"
+          className="fixed inset-0 z-[100] flex items-center justify-center bg-black/50 p-4 backdrop-blur-sm"
+        >
+          <div className="liquid-card w-full max-w-md space-y-4 p-6">
+            <h2 className="font-serif text-xl font-medium text-[var(--text-primary)]">
+              Delete Upload Permanently?
+            </h2>
+            <p className="text-sm text-[var(--text-secondary)]">
+              This removes the uploaded file from private storage and deletes its listing. This action cannot be undone.
+            </p>
+            <div className="flex items-center justify-end gap-2">
+              <button
+                type="button"
+                disabled={Boolean(deletingId)}
+                onClick={() => setConfirmDeleteId(null)}
+                className="inline-flex h-9 items-center rounded-full border border-[var(--glass-stroke)] px-4 text-xs font-medium text-[var(--text-primary)]"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={Boolean(deletingId)}
+                onClick={() => void handleDelete(confirmDeleteId)}
+                className="inline-flex h-9 items-center rounded-full bg-red-600 px-4 text-xs font-semibold text-white hover:bg-red-700 disabled:opacity-60"
+              >
+                {deletingId ? 'Deleting...' : 'Delete Permanently'}
+              </button>
+            </div>
+          </div>
         </div>
       )}
     </div>

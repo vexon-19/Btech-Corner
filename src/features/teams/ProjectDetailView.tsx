@@ -460,7 +460,7 @@ export function ProjectDetailView({
                     <button
                       type="button"
                       onClick={() => setReportOpen(true)}
-                      className="inline-flex h-10 items-center gap-1.5 rounded-full border border-[var(--glass-stroke)] px-3 text-xs text-[var(--text-muted)] hover:border-red-500/40 hover:text-red-600"
+                      className="inline-flex h-10 items-center gap-1.5 rounded-full border border-[var(--glass-stroke)] px-3 text-xs text-[var(--text-muted)] hover:border-red-500/40 hover:text-red-600 dark:hover:text-red-400"
                     >
                       <Flag className="h-3.5 w-3.5" />
                       <span>Report</span>

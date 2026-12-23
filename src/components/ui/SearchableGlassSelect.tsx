@@ -187,81 +187,75 @@ export function SearchableGlassSelect({
         {rightMeta}
       </div>
 
-      <button
-        id={triggerId}
-        type="button"
-        disabled={disabled}
-        aria-expanded={open}
-        aria-haspopup="listbox"
-        aria-controls={open ? listboxId : undefined}
-        onClick={handleToggle}
-        onKeyDown={handleKeyDown}
-        className={cn(
-          'liquid-input mt-1.5 flex h-11 w-full items-center justify-between gap-2 px-3.5 text-left text-sm transition',
-          open && 'border-[var(--accent)] ring-2 ring-[var(--accent-soft)]',
-          disabled && 'cursor-not-allowed opacity-60',
-          error && 'border-red-500/60',
-        )}
-      >
-        <span className="flex min-w-0 items-center gap-2">
-          {icon && <span className="shrink-0 text-[var(--accent)]">{icon}</span>}
-          {loading ? (
-            <span className="flex items-center gap-2 truncate text-[var(--text-muted)]">
-              <Loader2 className="h-3.5 w-3.5 animate-spin text-[var(--accent)]" aria-hidden="true" />
-              <span>{loadingText}</span>
-            </span>
-          ) : selectedOption ? (
-            <span className="truncate font-medium text-[var(--text-primary)]">
-              {selectedOption.label}
-              {selectedOption.badge ? (
-                <span className="ml-1.5 font-mono text-[10px] font-medium text-[var(--accent)]">
-                  ({selectedOption.badge})
-                </span>
-              ) : null}
-            </span>
-          ) : value ? (
-            <span className="truncate font-medium text-[var(--text-primary)]">{value}</span>
-          ) : (
-            <span className="truncate text-[var(--text-muted)]">
-              {disabled && disabledHint ? disabledHint : placeholder}
-            </span>
+      <div className="relative mt-1.5">
+        <button
+          id={triggerId}
+          type="button"
+          disabled={disabled}
+          aria-expanded={open}
+          aria-haspopup="listbox"
+          aria-controls={open ? listboxId : undefined}
+          onClick={handleToggle}
+          onKeyDown={handleKeyDown}
+          className={cn(
+            'liquid-input flex h-11 w-full items-center justify-between gap-2 px-3.5 text-left text-sm transition',
+            allowClear && !disabled && (selectedOption || value) && 'pr-16',
+            open && 'border-[var(--accent)] ring-2 ring-[var(--accent-soft)]',
+            disabled && 'cursor-not-allowed opacity-60',
+            error && 'border-red-500/60',
           )}
-        </span>
+        >
+          <span className="flex min-w-0 items-center gap-2">
+            {icon && <span className="shrink-0 text-[var(--accent)]">{icon}</span>}
+            {loading ? (
+              <span className="flex items-center gap-2 truncate text-[var(--text-muted)]">
+                <Loader2 className="h-3.5 w-3.5 animate-spin text-[var(--accent)]" aria-hidden="true" />
+                <span>{loadingText}</span>
+              </span>
+            ) : selectedOption ? (
+              <span className="truncate font-medium text-[var(--text-primary)]">
+                {selectedOption.label}
+                {selectedOption.badge ? (
+                  <span className="ml-1.5 font-mono text-[10px] font-medium text-[var(--accent)]">
+                    ({selectedOption.badge})
+                  </span>
+                ) : null}
+              </span>
+            ) : value ? (
+              <span className="truncate font-medium text-[var(--text-primary)]">{value}</span>
+            ) : (
+              <span className="truncate text-[var(--text-muted)]">
+                {disabled && disabledHint ? disabledHint : placeholder}
+              </span>
+            )}
+          </span>
 
-        <span className="flex shrink-0 items-center gap-1">
-          {allowClear && !disabled && (selectedOption || value) && (
-            <span
-              role="button"
-              tabIndex={0}
-              aria-label={`Clear ${label}`}
-              onClick={(e) => {
-                e.stopPropagation();
-                onChange('', null);
-              }}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter' || e.key === ' ') {
-                  e.preventDefault();
-                  e.stopPropagation();
-                  onChange('', null);
-                }
-              }}
-              className="rounded-full p-1 text-[var(--text-muted)] transition hover:bg-[var(--glass-surface-subtle)] hover:text-[var(--text-primary)]"
-            >
-              <X className="h-3.5 w-3.5" aria-hidden="true" />
-            </span>
-          )}
           <ChevronDown
             className={cn(
-              'h-4 w-4 text-[var(--text-muted)] transition-transform duration-200',
+              'h-4 w-4 shrink-0 text-[var(--text-muted)] transition-transform duration-200',
               open && 'rotate-180',
             )}
             aria-hidden="true"
           />
-        </span>
-      </button>
+        </button>
+
+        {allowClear && !disabled && (selectedOption || value) && (
+          <button
+            type="button"
+            aria-label={`Clear ${label}`}
+            onClick={(e) => {
+              e.stopPropagation();
+              onChange('', null);
+            }}
+            className="absolute top-1/2 right-9 -translate-y-1/2 rounded-full p-1 text-[var(--text-muted)] transition hover:bg-[var(--glass-surface-subtle)] hover:text-[var(--text-primary)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]"
+          >
+            <X className="h-3.5 w-3.5" aria-hidden="true" />
+          </button>
+        )}
+      </div>
 
       {open && !disabled && (
-        <div className="absolute right-0 left-0 z-40 mt-2 overflow-hidden rounded-2xl border border-[var(--glass-stroke)] bg-[var(--glass-surface-strong)] shadow-2xl backdrop-blur-2xl">
+        <div className="absolute right-0 left-0 z-30 mt-2 overflow-hidden rounded-2xl border border-[var(--glass-stroke)] bg-[var(--glass-surface-strong)] shadow-2xl backdrop-blur-2xl">
           <div className="border-b border-[var(--glass-stroke)] p-2.5">
             <div className="relative">
               <Search

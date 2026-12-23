@@ -1,6 +1,7 @@
 import { getEmailConfigurationState } from '@/lib/email';
 import { isSupabaseAdminConfigured } from '@/lib/supabase/config';
-import { supabaseRestRequest } from '@/lib/supabase/rest';
+import { fetchAllSupabaseRows, supabaseRestRequest } from '@/lib/supabase/rest';
+import { deduplicateBranches } from '@/lib/branch-utils';
 import type {
   AdminAnalyticsBundle,
   AdminAnnouncementItem,
@@ -591,12 +592,12 @@ export async function getAdminAnalyticsData(
     fetchDiscussionsSafe(),
     fetchCommentsSafe(),
     fetchReportsSafe(),
-    supabaseRestRequest<RawCollegeRow[]>(
-      '/colleges?select=id,short_name,name&limit=500',
+    fetchAllSupabaseRows<RawCollegeRow>(
+      '/colleges?select=id,short_name,name',
       { useServiceRole: true },
     ),
-    supabaseRestRequest<RawBranchRow[]>(
-      '/branches?is_active=eq.true&order=display_order.asc&limit=2000&select=id,college_id,code,name,short_name,total_semesters,is_active',
+    fetchAllSupabaseRows<RawBranchRow>(
+      '/branches?is_active=eq.true&order=display_order.asc&select=id,college_id,code,name,short_name,total_semesters,is_active',
       { useServiceRole: true },
     ),
     supabaseRestRequest<RawSemesterRow[]>(
@@ -853,7 +854,15 @@ export async function getAdminAnalyticsData(
           (s.severity === 'high' || s.severity === 'critical'),
       ).length,
       suspendedAccounts: profiles.filter((p) => p.is_suspended).length,
-      totalBranches: branches.length,
+      totalBranches: deduplicateBranches(
+        branches.map((b) => ({
+          id: b.id,
+          name: b.name,
+          shortName: b.short_name || b.name,
+          collegeId: b.college_id,
+        })),
+      ).length,
+      totalBranchMappings: branches.length,
       totalSemesters: semesters.length,
     },
     series: buildTimeSeries(range, studentsOnly, resources, downloads, discussions, comments),
@@ -883,8 +892,8 @@ export async function getAdminStudentsList(): Promise<AdminStudentListItem[]> {
       fetchResourcesSafe(),
       fetchDiscussionsSafe(),
       fetchCommentsSafe(),
-      supabaseRestRequest<RawCollegeRow[]>('/colleges?select=id,short_name', { useServiceRole: true }),
-      supabaseRestRequest<RawBranchRow[]>('/branches?select=id,name', { useServiceRole: true }),
+      fetchAllSupabaseRows<RawCollegeRow>('/colleges?select=id,short_name', { useServiceRole: true }),
+      fetchAllSupabaseRows<RawBranchRow>('/branches?select=id,name', { useServiceRole: true }),
       supabaseRestRequest<RawSemesterRow[]>('/semesters?select=id,label', { useServiceRole: true }),
     ]);
 
@@ -944,32 +953,102 @@ export async function getAdminStudentDetail(
 ): Promise<AdminStudentDetailData | null> {
   if (!isSupabaseAdminConfigured()) return null;
 
-  const all = await getAdminStudentsList();
-  const student = all.find((s) => s.id === userId);
-  if (!student) return null;
+  const uid = encodeURIComponent(userId);
+  let profileRes = await supabaseRestRequest<RawProfileRow[]>(
+    `/profiles?id=eq.${uid}&select=id,full_name,avatar_url,bio,college_id,branch_id,semester_id,academic_year,role,admin_username,email_verified,is_suspended,suspension_reason,suspended_at,suspended_until,created_at&limit=1`,
+    { useServiceRole: true, expectedErrorCodes: ['42703', 'PGRST204'] },
+  );
+  if (profileRes.error && (profileRes.code === '42703' || profileRes.code === 'PGRST204')) {
+    profileRes = await supabaseRestRequest<RawProfileRow[]>(
+      `/profiles?id=eq.${uid}&select=id,full_name,avatar_url,bio,college_id,branch_id,semester_id,academic_year,role,email_verified,is_suspended,created_at&limit=1`,
+      { useServiceRole: true },
+    );
+  }
+  const p = profileRes.data?.[0];
+  if (!p) return null;
 
-  const [profileRes, privRes, resRows, discRows, logs] = await Promise.all([
-    supabaseRestRequest<{ bio: string | null }[]>(
-      `/profiles?id=eq.${encodeURIComponent(userId)}&select=bio&limit=1`,
+  const [
+    privRes,
+    repRes,
+    colRes,
+    brRes,
+    semRes,
+    resRows,
+    discRows,
+    commentsRes,
+    logsRes,
+  ] = await Promise.all([
+    supabaseRestRequest<{ email: string; enrollment_number: string | null }[]>(
+      `/student_private_details?user_id=eq.${uid}&select=email,enrollment_number&limit=1`,
       { useServiceRole: true },
     ),
-    supabaseRestRequest<{ email: string }[]>(
-      `/student_private_details?user_id=eq.${encodeURIComponent(userId)}&select=email&limit=1`,
+    supabaseRestRequest<{ id: string }[]>(
+      `/college_representatives?user_id=eq.${uid}&is_active=eq.true&select=id&limit=1`,
+      { useServiceRole: true, expectedErrorCodes: ['42P01', 'PGRST205'] },
+    ),
+    supabaseRestRequest<RawCollegeRow[]>(
+      `/colleges?id=eq.${encodeURIComponent(p.college_id)}&select=id,short_name&limit=1`,
+      { useServiceRole: true },
+    ),
+    supabaseRestRequest<RawBranchRow[]>(
+      `/branches?id=eq.${encodeURIComponent(p.branch_id)}&select=id,name&limit=1`,
+      { useServiceRole: true },
+    ),
+    supabaseRestRequest<RawSemesterRow[]>(
+      `/semesters?id=eq.${p.semester_id}&select=id,label&limit=1`,
       { useServiceRole: true },
     ),
     supabaseRestRequest<RawResourceRow[]>(
-      `/resources?uploader_id=eq.${encodeURIComponent(userId)}&order=created_at.desc&limit=50&select=id,title,subject_name,status,download_count,helpful_count,created_at`,
+      `/resources?uploader_id=eq.${uid}&order=created_at.desc&limit=100&select=id,title,subject_name,status,download_count,helpful_count,created_at`,
       { useServiceRole: true },
     ),
-    fetchDiscussionsSafe(),
+    supabaseRestRequest<RawDiscussionRow[]>(
+      `/discussions?author_id=eq.${uid}&order=created_at.desc&limit=100&select=id,title,post_kind,reply_count,is_hidden,created_at`,
+      { useServiceRole: true, expectedErrorCodes: ['42703', 'PGRST204'] },
+    ),
+    supabaseRestRequest<{ id: string }[]>(
+      `/comments?author_id=eq.${uid}&select=id&limit=1000`,
+      { useServiceRole: true, expectedErrorCodes: ['42P01', 'PGRST205'] },
+    ),
     getAdminAuditLogsData(80),
   ]);
 
+  const resources = resRows.data ?? [];
+  const discussions = discRows.data ?? [];
+  const priv = privRes.data?.[0];
+
+  const student: AdminStudentListItem = {
+    id: p.id,
+    fullName: p.full_name,
+    email: priv?.email ?? null,
+    avatarUrl: p.avatar_url ?? null,
+    role: p.role,
+    isCollegeRep: Boolean(repRes.data?.length),
+    adminUsername: p.admin_username ?? null,
+    collegeShortName: colRes.data?.[0]?.short_name ?? 'Campus',
+    branchId: p.branch_id,
+    branchName: brRes.data?.[0]?.name ?? 'Branch',
+    semesterId: p.semester_id,
+    semesterLabel: semRes.data?.[0]?.label ?? `Semester ${p.semester_id}`,
+    academicYear: p.academic_year,
+    emailVerified: p.email_verified,
+    isSuspended: p.is_suspended,
+    suspensionReason: p.suspension_reason ?? null,
+    suspendedAt: p.suspended_at ?? null,
+    suspendedUntil: p.suspended_until ?? null,
+    enrollmentNumber: priv?.enrollment_number ?? null,
+    uploadedCount: resources.length,
+    approvedCount: resources.filter((r) => r.status === 'approved').length,
+    discussionCount: discussions.length,
+    replyCount: commentsRes.data?.length ?? 0,
+    createdAt: p.created_at,
+  };
+
   return {
     student,
-    bio: profileRes.data?.[0]?.bio ?? '',
-    email: privRes.data?.[0]?.email ?? null,
-    resources: (resRows.data ?? []).map((r) => ({
+    bio: p.bio ?? '',
+    email: priv?.email ?? null,
+    resources: resources.map((r) => ({
       id: r.id,
       title: r.title,
       subjectName: r.subject_name,
@@ -978,17 +1057,15 @@ export async function getAdminStudentDetail(
       helpfulCount: r.helpful_count || 0,
       createdAt: r.created_at,
     })),
-    discussions: discRows
-      .filter((d) => d.author_id === userId)
-      .map((d) => ({
-        id: d.id,
-        title: d.title,
-        postKind: d.post_kind ?? 'discussion',
-        replyCount: d.reply_count || 0,
-        isHidden: Boolean(d.is_hidden),
-        createdAt: d.created_at,
-      })),
-    moderationHistory: logs.filter((l) => l.targetId === userId),
+    discussions: discussions.map((d) => ({
+      id: d.id,
+      title: d.title,
+      postKind: d.post_kind ?? 'discussion',
+      replyCount: d.reply_count || 0,
+      isHidden: Boolean(d.is_hidden),
+      createdAt: d.created_at,
+    })),
+    moderationHistory: logsRes.filter((l) => l.targetId === userId),
   };
 }
 
@@ -1000,8 +1077,8 @@ export async function getAdminResourcesList(): Promise<AdminResourceListItem[]> 
       fetchResourcesSafe(),
       fetchProfilesSafe(),
       supabaseRestRequest<RawCategoryRow[]>('/resource_categories?select=id,name', { useServiceRole: true }),
-      supabaseRestRequest<RawCollegeRow[]>('/colleges?select=id,short_name', { useServiceRole: true }),
-      supabaseRestRequest<(RawBranchRow & { short_name?: string })[]>(
+      fetchAllSupabaseRows<RawCollegeRow>('/colleges?select=id,short_name', { useServiceRole: true }),
+      fetchAllSupabaseRows<RawBranchRow & { short_name?: string }>(
         '/branches?select=id,name,short_name',
         { useServiceRole: true },
       ),
@@ -1142,7 +1219,7 @@ export async function getAdminReportsData(): Promise<{
     fetchResourcesSafe(),
     fetchDiscussionsSafe(),
     fetchCommentsSafe(),
-    supabaseRestRequest<RawBranchRow[]>('/branches?select=id,name', { useServiceRole: true }),
+    fetchAllSupabaseRows<RawBranchRow>('/branches?select=id,name', { useServiceRole: true }),
   ]);
 
   const profMap = new Map(profiles.map((p) => [p.id, p.full_name]));
@@ -1218,8 +1295,8 @@ export async function getAdminAnnouncementsData(): Promise<AdminAnnouncementItem
 
   const [profiles, collegesRes, branchesRes, semRes] = await Promise.all([
     fetchProfilesSafe(),
-    supabaseRestRequest<RawCollegeRow[]>('/colleges?select=id,short_name', { useServiceRole: true }),
-    supabaseRestRequest<RawBranchRow[]>('/branches?select=id,name', { useServiceRole: true }),
+    fetchAllSupabaseRows<RawCollegeRow>('/colleges?select=id,short_name', { useServiceRole: true }),
+    fetchAllSupabaseRows<RawBranchRow>('/branches?select=id,name', { useServiceRole: true }),
     supabaseRestRequest<RawSemesterRow[]>('/semesters?select=id,label', { useServiceRole: true }),
   ]);
 
@@ -1349,10 +1426,10 @@ export async function getAdminSettingsBundle(): Promise<{
 
   const [profiles, collegesRes, branchesRes, semRes, subjRes] = await Promise.all([
     fetchProfilesSafe(),
-    supabaseRestRequest<RawCollegeRow[]>('/colleges?order=created_at.asc&select=id,short_name,name', {
+    fetchAllSupabaseRows<RawCollegeRow>('/colleges?order=created_at.asc&select=id,short_name,name', {
       useServiceRole: true,
     }),
-    supabaseRestRequest<RawBranchRow[]>(
+    fetchAllSupabaseRows<RawBranchRow>(
       '/branches?order=display_order.asc&select=id,college_id,code,name,short_name,total_semesters,is_active',
       { useServiceRole: true },
     ),
@@ -1360,17 +1437,15 @@ export async function getAdminSettingsBundle(): Promise<{
       '/semesters?order=number.asc&select=id,number,label,is_active',
       { useServiceRole: true },
     ),
-    supabaseRestRequest<
-      {
-        id: string;
-        college_id: string;
-        branch_id: string;
-        semester_id: number;
-        code: string;
-        name: string;
-        is_active: boolean;
-      }[]
-    >('/subjects?order=code.asc&select=id,college_id,branch_id,semester_id,code,name,is_active', {
+    fetchAllSupabaseRows<{
+      id: string;
+      college_id: string;
+      branch_id: string;
+      semester_id: number;
+      code: string;
+      name: string;
+      is_active: boolean;
+    }>('/subjects?order=code.asc&select=id,college_id,branch_id,semester_id,code,name,is_active', {
       useServiceRole: true,
     }),
   ]);
@@ -1429,7 +1504,7 @@ export async function getAdminBugReportsData(): Promise<{
       { useServiceRole: true, expectedErrorCodes: ['42P01', 'PGRST205'] },
     ),
     fetchProfilesSafe(),
-    supabaseRestRequest<RawBranchRow[]>('/branches?select=id,name', { useServiceRole: true }),
+    fetchAllSupabaseRows<RawBranchRow>('/branches?select=id,name', { useServiceRole: true }),
   ]);
 
   const migrationReady = !(bugsRes.error && (bugsRes.code === '42P01' || bugsRes.code === 'PGRST205'));

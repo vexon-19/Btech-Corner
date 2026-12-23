@@ -49,31 +49,39 @@ export function ResourceDetailView({
 
   const handleBookmark = async () => {
     setActionNotice(null);
-    const res = await fetch(`/api/resources/${resource.id}/bookmark`, { method: 'POST' });
-    const json = (await res.json()) as { bookmarked?: boolean; error?: string };
-    if (!res.ok) {
-      setActionNotice(json.error || 'Sign in to bookmark resources.');
-      return;
+    try {
+      const res = await fetch(`/api/resources/${resource.id}/bookmark`, { method: 'POST' });
+      const json = (await res.json().catch(() => ({}))) as { bookmarked?: boolean; error?: string };
+      if (!res.ok) {
+        setActionNotice(json.error || 'Sign in to bookmark resources.');
+        return;
+      }
+      setBookmarked(Boolean(json.bookmarked));
+      setActionNotice(json.bookmarked ? 'Saved to your bookmarks.' : 'Removed from bookmarks.');
+    } catch {
+      setActionNotice('Network error while updating bookmark.');
     }
-    setBookmarked(Boolean(json.bookmarked));
-    setActionNotice(json.bookmarked ? 'Saved to your bookmarks.' : 'Removed from bookmarks.');
   };
 
   const handleVote = async () => {
     setActionNotice(null);
-    const res = await fetch(`/api/resources/${resource.id}/vote`, { method: 'POST' });
-    const json = (await res.json()) as {
-      voted?: boolean;
-      helpfulCount?: number;
-      error?: string;
-    };
-    if (!res.ok) {
-      setActionNotice(json.error || 'Sign in to vote helpful.');
-      return;
-    }
-    setVoted(Boolean(json.voted));
-    if (typeof json.helpfulCount === 'number') {
-      setHelpfulCount(json.helpfulCount);
+    try {
+      const res = await fetch(`/api/resources/${resource.id}/vote`, { method: 'POST' });
+      const json = (await res.json().catch(() => ({}))) as {
+        voted?: boolean;
+        helpfulCount?: number;
+        error?: string;
+      };
+      if (!res.ok) {
+        setActionNotice(json.error || 'Sign in to vote helpful.');
+        return;
+      }
+      setVoted(Boolean(json.voted));
+      if (typeof json.helpfulCount === 'number') {
+        setHelpfulCount(json.helpfulCount);
+      }
+    } catch {
+      setActionNotice('Network error while updating helpful vote.');
     }
   };
 
@@ -87,7 +95,7 @@ export function ResourceDetailView({
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ reason: reportReason, details: reportDetails }),
       });
-      const json = (await res.json()) as { message?: string; error?: string };
+      const json = (await res.json().catch(() => ({}))) as { message?: string; error?: string };
       if (!res.ok) {
         setActionNotice(json.error || 'Sign in to report resources.');
         return;
@@ -95,6 +103,8 @@ export function ResourceDetailView({
       setReportOpen(false);
       setReportDetails('');
       setActionNotice(json.message || 'Report submitted.');
+    } catch {
+      setActionNotice('Network error while submitting report.');
     } finally {
       setSubmittingReport(false);
     }

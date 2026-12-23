@@ -51,13 +51,20 @@ export async function PATCH(
     return NextResponse.json({ error: 'No changes provided.' }, { status: 400 });
   }
 
-  const res = await supabaseRestRequest(`/announcements?id=eq.${encodeURIComponent(id)}`, {
-    method: 'PATCH',
-    useServiceRole: true,
-    body: patchData,
-  });
+  const res = await supabaseRestRequest<{ id: string }[]>(
+    `/announcements?id=eq.${encodeURIComponent(id)}&select=id`,
+    {
+      method: 'PATCH',
+      useServiceRole: true,
+      prefer: 'return=representation',
+      body: patchData,
+    },
+  );
   if (res.error) {
     return NextResponse.json({ error: res.error }, { status: 500 });
+  }
+  if (!res.data || res.data.length === 0) {
+    return NextResponse.json({ error: 'Announcement not found.' }, { status: 404 });
   }
 
   await recordAdminAuditLog({
@@ -84,12 +91,19 @@ export async function DELETE(
   const auth = await requireAdminApiContext();
   if (!auth.ok) return auth.response;
 
-  const res = await supabaseRestRequest(`/announcements?id=eq.${encodeURIComponent(id)}`, {
-    method: 'DELETE',
-    useServiceRole: true,
-  });
+  const res = await supabaseRestRequest<{ id: string }[]>(
+    `/announcements?id=eq.${encodeURIComponent(id)}&select=id`,
+    {
+      method: 'DELETE',
+      useServiceRole: true,
+      prefer: 'return=representation',
+    },
+  );
   if (res.error) {
     return NextResponse.json({ error: res.error }, { status: 500 });
+  }
+  if (!res.data || res.data.length === 0) {
+    return NextResponse.json({ error: 'Announcement not found.' }, { status: 404 });
   }
 
   await recordAdminAuditLog({

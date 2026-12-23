@@ -55,10 +55,16 @@ export function AdminTeamsView({ initialBundle }: { initialBundle: AdminTeamsBun
   const [toast, setToast] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
 
   const refreshData = async () => {
-    const res = await fetch('/api/admin/teams', { cache: 'no-store' });
-    if (res.ok) {
+    try {
+      const res = await fetch('/api/admin/teams', { cache: 'no-store' });
+      if (!res.ok) {
+        setToast({ type: 'err', text: 'Could not refresh teams data. Please try again.' });
+        return;
+      }
       const next = (await res.json()) as AdminTeamsBundle;
       setBundle(next);
+    } catch {
+      setToast({ type: 'err', text: 'Network error while refreshing teams data.' });
     }
   };
 

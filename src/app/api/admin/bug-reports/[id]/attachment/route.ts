@@ -35,16 +35,29 @@ export async function GET(
     return NextResponse.json({ error: downloaded.error }, { status: 404 });
   }
 
+  const SAFE_INLINE_MIMES = new Set([
+    'image/png',
+    'image/jpeg',
+    'image/webp',
+    'application/pdf',
+    'text/plain',
+    'video/mp4',
+    'video/webm',
+  ]);
+  const normalizedMime = (row.attachment_mime || '').split(';')[0]?.trim().toLowerCase() || 'application/octet-stream';
+  const safeToInline = SAFE_INLINE_MIMES.has(normalizedMime);
   const { searchParams } = new URL(request.url);
-  const disposition = searchParams.get('download') === '1' ? 'attachment' : 'inline';
+  const disposition =
+    searchParams.get('download') === '1' || !safeToInline ? 'attachment' : 'inline';
   const filename = (row.attachment_name || 'bug-attachment').replace(/[^a-zA-Z0-9._-]/g, '_');
   const buf = await downloaded.data.arrayBuffer();
 
   return new NextResponse(buf, {
     status: 200,
     headers: {
-      'Content-Type': row.attachment_mime || 'application/octet-stream',
+      'Content-Type': safeToInline ? normalizedMime : 'application/octet-stream',
       'Content-Disposition': `${disposition}; filename="${filename}"`,
+      'Content-Security-Policy': "default-src 'none'; img-src 'self'; media-src 'self'; sandbox",
       'X-Content-Type-Options': 'nosniff',
       'X-Robots-Tag': 'noindex, noarchive, nosnippet',
       'Cache-Control': 'private, no-store',

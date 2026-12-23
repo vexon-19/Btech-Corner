@@ -401,7 +401,7 @@ export function EventsClient({
       {toast && (
         <div
           role="status"
-          className="fixed right-5 bottom-6 z-50 rounded-full border border-[var(--accent-border)] bg-[var(--glass-surface-strong)] px-4 py-2 text-xs font-medium text-[var(--text-primary)] shadow-lg backdrop-blur-xl"
+          className="fixed left-4 right-4 bottom-24 z-50 rounded-full border border-[var(--accent-border)] bg-[var(--glass-surface-strong)] px-4 py-2 text-center text-xs font-medium text-[var(--text-primary)] shadow-lg backdrop-blur-xl sm:left-auto sm:right-6 sm:w-auto sm:text-left"
         >
           {toast}
         </div>
@@ -651,7 +651,7 @@ export function EventsClient({
                     href={ev.registrationUrl}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="inline-flex h-9 w-full items-center justify-center gap-1.5 rounded-full bg-[var(--accent-soft)] text-xs font-semibold text-[var(--accent)] transition hover:bg-[var(--accent)] hover:text-white"
+                    className="inline-flex h-9 w-full items-center justify-center gap-1.5 rounded-full bg-[var(--accent-soft)] text-xs font-semibold text-[var(--accent)] transition hover:bg-[var(--accent)] hover:text-[var(--accent-foreground)]"
                   >
                     <span>Register / Details</span>
                     <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
@@ -732,8 +732,8 @@ export function EventsClient({
               <div
                 className={
                   feedback.ok
-                    ? 'rounded-xl border border-emerald-500/35 bg-emerald-500/10 p-2.5 text-xs text-emerald-700'
-                    : 'rounded-xl border border-red-500/35 bg-red-500/10 p-2.5 text-xs text-red-700'
+                    ? 'rounded-xl border border-emerald-500/35 bg-emerald-500/10 p-2.5 text-xs text-emerald-700 dark:text-emerald-300'
+                    : 'rounded-xl border border-red-500/35 bg-red-500/10 p-2.5 text-xs text-red-700 dark:text-red-300'
                 }
               >
                 {feedback.text}
@@ -971,7 +971,7 @@ export function EventsClient({
                       setPosterPath(null);
                       setPosterPreviewUrl(null);
                     }}
-                    className="text-[11px] text-red-600 hover:underline"
+                    className="text-[11px] text-red-600 hover:underline dark:text-red-400"
                   >
                     Remove poster
                   </button>
@@ -1000,7 +1000,7 @@ export function EventsClient({
               <button
                 type="submit"
                 disabled={busy || uploadingPoster}
-                className="rounded-full bg-[var(--accent)] px-5 py-2 text-xs font-semibold text-white disabled:opacity-50"
+                className="rounded-full bg-[var(--accent)] px-5 py-2 text-xs font-semibold text-[var(--accent-foreground)] disabled:opacity-50"
               >
                 {busy ? 'Saving...' : editingId ? 'Save Changes' : status === 'published' ? 'Publish Event' : 'Save Draft'}
               </button>

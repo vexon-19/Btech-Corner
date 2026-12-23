@@ -102,7 +102,7 @@ export function OpportunitiesClient({
 
       <div className="liquid-card space-y-4 p-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="relative min-w-[240px] flex-1">
+          <div className="relative min-w-0 flex-1 sm:min-w-[240px]">
             <Search className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-[var(--text-muted)]" />
             <input
               type="search"
@@ -190,7 +190,7 @@ export function OpportunitiesClient({
                   href={item.applyUrl}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="mt-4 inline-flex h-9 items-center justify-center gap-1.5 rounded-full bg-[var(--accent-soft)] text-xs font-semibold text-[var(--accent)] hover:bg-[var(--accent)] hover:text-white"
+                  className="mt-4 inline-flex h-9 items-center justify-center gap-1.5 rounded-full bg-[var(--accent-soft)] text-xs font-semibold text-[var(--accent)] hover:bg-[var(--accent)] hover:text-[var(--accent-foreground)]"
                 >
                   Apply Now <ExternalLink className="h-3.5 w-3.5" />
                 </a>
@@ -220,8 +220,8 @@ export function OpportunitiesClient({
               <div
                 className={
                   feedback.ok
-                    ? 'rounded-xl border border-emerald-500/35 bg-emerald-500/10 p-2.5 text-xs text-emerald-700'
-                    : 'rounded-xl border border-red-500/35 bg-red-500/10 p-2.5 text-xs text-red-700'
+                    ? 'rounded-xl border border-emerald-500/35 bg-emerald-500/10 p-2.5 text-xs text-emerald-700 dark:text-emerald-300'
+                    : 'rounded-xl border border-red-500/35 bg-red-500/10 p-2.5 text-xs text-red-700 dark:text-red-300'
                 }
               >
                 {feedback.text}
@@ -312,7 +312,7 @@ export function OpportunitiesClient({
               <button
                 type="submit"
                 disabled={busy}
-                className="rounded-full bg-[var(--accent)] px-5 py-2 text-xs font-semibold text-white disabled:opacity-50"
+                className="rounded-full bg-[var(--accent)] px-5 py-2 text-xs font-semibold text-[var(--accent-foreground)] disabled:opacity-50"
               >
                 {busy ? 'Submitting...' : 'Submit for Moderation'}
               </button>

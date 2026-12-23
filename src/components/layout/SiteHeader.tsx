@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
@@ -17,6 +17,7 @@ import {
 } from 'lucide-react';
 import { AUTH_NAV_ITEMS, PRIMARY_NAV_ITEMS } from '@/config/site';
 import { AUTH_SESSION_UPDATED_EVENT, notifyAuthSessionUpdated } from '@/lib/auth-events';
+import { fetchClientAuthMe, invalidateClientAuthMe } from '@/lib/client-auth-me';
 import { NavbarLogoMark } from '@/components/brand/NavbarLogoMark';
 import { GlassNavbar } from '@/components/ui/GlassSurface';
 import { ProfileAvatarMenu, type NavUserSummary } from '@/components/layout/ProfileAvatarMenu';
@@ -50,6 +51,11 @@ export function SiteHeader() {
     return () => window.removeEventListener('scroll', onScroll);
   }, []);
 
+  const handleLoggedOut = useCallback(() => {
+    invalidateClientAuthMe();
+    setSession({ isAuthenticated: false });
+  }, []);
+
   useEffect(() => {
     let active = true;
     let lastCheckedAt = 0;
@@ -58,14 +64,10 @@ export function SiteHeader() {
       const now = Date.now();
       if (!force && now - lastCheckedAt < 30_000) return;
       lastCheckedAt = now;
-      fetch('/api/auth/me', { cache: 'no-store' })
-        .then(async (res) => {
-          if (!active || !res.ok) return;
-          const json = (await res.json()) as HeaderSessionSummary;
-          if (active) setSession(json);
-        })
-        .catch(() => {
-          // Guest fallback on transient error
+      if (force) invalidateClientAuthMe();
+      void fetchClientAuthMe({ force })
+        .then((json) => {
+          if (active && json) setSession(json);
         })
         .finally(() => {
           if (active) setSessionChecked(true);
@@ -75,7 +77,7 @@ export function SiteHeader() {
     const handleSessionEvent = () => loadSession(true);
     const handleFocus = () => loadSession(false);
 
-    loadSession(true);
+    loadSession(false);
     window.addEventListener(AUTH_SESSION_UPDATED_EVENT, handleSessionEvent);
     window.addEventListener('focus', handleFocus);
 
@@ -154,13 +156,13 @@ export function SiteHeader() {
                 <ProfileAvatarMenu
                   user={session.user}
                   needsOnboarding={session.needsOnboarding}
-                  onLoggedOut={() => setSession({ isAuthenticated: false })}
+                  onLoggedOut={handleLoggedOut}
                 />
               </div>
             ) : !sessionChecked ? (
               <div
                 aria-hidden="true"
-                className="hidden h-9 w-28 animate-pulse rounded-full bg-[var(--bg-subtle)] md:block"
+                className="hidden h-9 w-[200px] animate-pulse rounded-full bg-[var(--bg-subtle)] md:block"
               />
             ) : (
               <div className="hidden items-center gap-2 md:flex">
