@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { checkRateLimit, getClientIp } from '@/lib/rate-limit';
-import { getSiteUrl, isSupabaseAdminConfigured, isSupabaseConfigured } from '@/lib/supabase/config';
+import { getRequestOrigin, getSiteUrl, isSupabaseAdminConfigured, isSupabaseConfigured } from '@/lib/supabase/config';
 import {
   supabaseAuthRequest,
   supabaseRestRequest,
@@ -162,7 +162,7 @@ export async function POST(request: Request) {
     );
   }
 
-  const requestOrigin = new URL(request.url).origin;
+  const requestOrigin = getRequestOrigin(request);
   const siteUrl = getSiteUrl(requestOrigin);
 
   // Sign up via Supabase Auth (triggers native verification email)

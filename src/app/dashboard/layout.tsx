@@ -2,6 +2,7 @@ import React from 'react';
 import { redirect } from 'next/navigation';
 import Link from 'next/link';
 import { ShieldAlert } from 'lucide-react';
+import { ProfileUnavailableNotice } from '@/components/auth/ProfileUnavailableNotice';
 import { getAuthSessionState } from '@/lib/supabase/session';
 import { DashboardThemeSync } from '@/components/dashboard/DashboardThemeSync';
 import { DashboardShell } from '@/components/dashboard/DashboardShell';
@@ -17,6 +18,10 @@ export default async function DashboardLayout({
 
   if (sessionState.status === 'unauthenticated') {
     redirect('/login?next=/dashboard');
+  }
+
+  if (sessionState.status === 'profile_unavailable') {
+    return <ProfileUnavailableNotice retryHref="/dashboard" />;
   }
 
   if (sessionState.status === 'needs_onboarding') {

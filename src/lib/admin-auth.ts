@@ -16,6 +16,9 @@ export async function requireAdminPageContext(): Promise<AuthenticatedContext> {
   if (sessionState.status === 'unauthenticated') {
     redirect('/admin/login');
   }
+  if (sessionState.status === 'profile_unavailable') {
+    redirect('/dashboard');
+  }
   if (sessionState.status === 'needs_onboarding') {
     redirect('/onboarding');
   }
@@ -46,6 +49,15 @@ export async function requireAdminApiContext(options: {
     return {
       ok: false,
       response: NextResponse.json({ error: 'Administrator authentication required.' }, { status: 401 }),
+    };
+  }
+  if (sessionState.status === 'profile_unavailable') {
+    return {
+      ok: false,
+      response: NextResponse.json(
+        { error: 'Temporarily unable to verify administrator profile.' },
+        { status: 503 },
+      ),
     };
   }
   if (sessionState.status === 'needs_onboarding') {

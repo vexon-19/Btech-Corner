@@ -37,7 +37,10 @@ export function createBrowserSupabaseClient(): SupabaseClient {
 export function setOAuthNextCookie(nextPath?: string) {
   if (typeof document === 'undefined') return;
   const safeNext = sanitizeInternalRedirectPath(nextPath, '');
-  if (!safeNext) return;
   const secureAttr = window.location.protocol === 'https:' ? '; secure' : '';
+  if (!safeNext) {
+    document.cookie = `${OAUTH_NEXT_COOKIE}=; path=/; max-age=0; samesite=lax${secureAttr}`;
+    return;
+  }
   document.cookie = `${OAUTH_NEXT_COOKIE}=${encodeURIComponent(safeNext)}; path=/; max-age=600; samesite=lax${secureAttr}`;
 }

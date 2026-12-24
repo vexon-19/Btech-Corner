@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { ShieldAlert } from 'lucide-react';
 import { ContextualGuestAccess } from '@/components/auth/ContextualGuestAccess';
+import { ProfileUnavailableNotice } from '@/components/auth/ProfileUnavailableNotice';
 import { getProfileWorkspaceData } from '@/lib/profile';
 import { getAuthSessionState } from '@/lib/supabase/session';
 import { DashboardThemeSync } from '@/components/dashboard/DashboardThemeSync';
@@ -21,6 +22,10 @@ export default async function MyProfilePage() {
 
   if (sessionState.status === 'unauthenticated') {
     return <ContextualGuestAccess variant="profile" nextPath="/profile" />;
+  }
+
+  if (sessionState.status === 'profile_unavailable') {
+    return <ProfileUnavailableNotice retryHref="/profile" />;
   }
 
   if (sessionState.status === 'needs_onboarding') {

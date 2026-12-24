@@ -144,6 +144,13 @@ interface DbPreferencesRow {
 export type AuthSessionState =
   | { status: 'unauthenticated' }
   | {
+    status: 'profile_unavailable';
+    userId: string;
+    email: string;
+    accessToken: string;
+    error: string;
+  }
+  | {
     status: 'needs_onboarding';
     userId: string;
     email: string;
@@ -492,19 +499,24 @@ export async function getAuthSessionState(preResolved?: {
     }
 
     if (baseRes.error) {
-      if (process.env.NODE_ENV === 'development') {
-        console.error(
-          `[BTech Corner getAuthSessionState base profile fallback error] ${JSON.stringify({
-            table: 'profiles',
-            status: baseRes.status,
-            code: baseRes.code ?? null,
-            details: baseRes.details ?? null,
-            hint: baseRes.hint ?? null,
-            message: baseRes.error,
-          })}`,
-        );
-      }
-      return { status: 'unauthenticated' };
+      console.error(
+        `[BTech Corner getAuthSessionState base profile fallback error] ${JSON.stringify({
+          table: 'profiles',
+          status: baseRes.status,
+          code: baseRes.code ?? null,
+          details: baseRes.details ?? null,
+          hint: baseRes.hint ?? null,
+          message: baseRes.error,
+        })}`,
+      );
+      // Do not treat a verified Auth session as logged out when profile lookup fails.
+      return {
+        status: 'profile_unavailable',
+        userId,
+        email: activeUser.email ?? '',
+        accessToken: activeToken,
+        error: baseRes.error,
+      };
     }
 
     const baseRow = baseRes.data?.[0];

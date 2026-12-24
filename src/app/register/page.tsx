@@ -6,6 +6,7 @@ import { getAcademicCatalog } from '@/lib/academics';
 import { getUniversitiesList } from '@/lib/universities';
 import { isSupabaseAdminConfigured, isSupabaseConfigured } from '@/lib/supabase/config';
 import { getEnabledOAuthProviders } from '@/lib/supabase/oauth';
+import { ProfileUnavailableNotice } from '@/components/auth/ProfileUnavailableNotice';
 import { getAuthSessionState } from '@/lib/supabase/session';
 import { RegisterForm } from '@/features/auth/RegisterForm';
 
@@ -34,6 +35,9 @@ export default async function RegisterPage({ searchParams }: RegisterPageProps) 
   const safeNext = params.next
     ? sanitizeInternalRedirectPath(params.next, '')
     : '';
+  if (sessionState.status === 'profile_unavailable') {
+    return <ProfileUnavailableNotice retryHref={safeNext || '/'} />;
+  }
   if (sessionState.status === 'needs_onboarding') {
     redirect(safeNext ? `/onboarding?next=${encodeURIComponent(safeNext)}` : '/onboarding');
   }

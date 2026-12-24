@@ -3,6 +3,7 @@ import { redirect } from 'next/navigation';
 import { getAcademicCatalog } from '@/lib/academics';
 import { sanitizeInternalRedirectPath } from '@/lib/safe-redirect';
 import { getUniversitiesList } from '@/lib/universities';
+import { ProfileUnavailableNotice } from '@/components/auth/ProfileUnavailableNotice';
 import { getAuthSessionState } from '@/lib/supabase/session';
 import { OnboardingForm } from '@/features/auth/OnboardingForm';
 
@@ -26,6 +27,10 @@ export default async function OnboardingPage({
 
   if (state.status === 'unauthenticated') {
     redirect(safeNext ? `/login?next=${encodeURIComponent(safeNext)}` : '/login');
+  }
+
+  if (state.status === 'profile_unavailable') {
+    return <ProfileUnavailableNotice retryHref={safeNext ? `/onboarding?next=${encodeURIComponent(safeNext)}` : '/onboarding'} />;
   }
 
   if (state.status === 'ready') {

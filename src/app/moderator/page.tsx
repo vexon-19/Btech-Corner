@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import { redirect } from 'next/navigation';
+import { ProfileUnavailableNotice } from '@/components/auth/ProfileUnavailableNotice';
 import { isStaffRole } from '@/lib/admin-auth';
 import { getModerationQueueData } from '@/lib/resources';
 import { getAuthSessionState } from '@/lib/supabase/session';
@@ -16,6 +17,9 @@ export default async function ModeratorDashboardPage() {
   const sessionState = await getAuthSessionState();
   if (sessionState.status === 'unauthenticated') {
     redirect('/login?next=/moderator');
+  }
+  if (sessionState.status === 'profile_unavailable') {
+    return <ProfileUnavailableNotice retryHref="/moderator" />;
   }
   if (sessionState.status === 'needs_onboarding') {
     redirect('/onboarding');

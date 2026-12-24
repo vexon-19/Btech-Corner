@@ -134,6 +134,9 @@ export async function requireCollegeRepPageContext(): Promise<RepAuthContext> {
   if (sessionState.status === 'unauthenticated') {
     redirect('/login?next=%2Frep&reason=auth_required');
   }
+  if (sessionState.status === 'profile_unavailable') {
+    redirect('/dashboard');
+  }
   if (sessionState.status === 'needs_onboarding') {
     redirect('/onboarding');
   }
@@ -170,6 +173,15 @@ export async function requireCollegeRepApiContext(
       response: NextResponse.json(
         { error: 'Sign in to access College Representative controls.', code: 'AUTH_REQUIRED' },
         { status: 401, headers: { 'Cache-Control': 'private, no-store' } },
+      ),
+    };
+  }
+  if (sessionState.status === 'profile_unavailable') {
+    return {
+      ok: false,
+      response: NextResponse.json(
+        { error: 'Temporarily unable to verify account profile.' },
+        { status: 503, headers: { 'Cache-Control': 'private, no-store' } },
       ),
     };
   }

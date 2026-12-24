@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import { redirect } from 'next/navigation';
 import { Calendar } from 'lucide-react';
 import { ContextualGuestAccess } from '@/components/auth/ContextualGuestAccess';
+import { ProfileUnavailableNotice } from '@/components/auth/ProfileUnavailableNotice';
 import { getAcademicCatalog } from '@/lib/academics';
 import { getVisibleEventsForViewer } from '@/lib/events-opportunities';
 import { getEventPermissions } from '@/lib/events-rbac';
@@ -20,6 +21,9 @@ export default async function EventsPage() {
   const sessionState = await getAuthSessionState();
   if (sessionState.status === 'unauthenticated') {
     return <ContextualGuestAccess variant="events" nextPath="/events" />;
+  }
+  if (sessionState.status === 'profile_unavailable') {
+    return <ProfileUnavailableNotice retryHref="/events" />;
   }
   if (sessionState.status === 'needs_onboarding') {
     redirect('/onboarding?next=%2Fevents');

@@ -1,7 +1,8 @@
 import React from 'react';
 import Link from 'next/link';
 import { ArrowRight, ChevronDown } from 'lucide-react';
-import { getAuthenticatedContext } from '@/lib/supabase/session';
+import { ProfileUnavailableNotice } from '@/components/auth/ProfileUnavailableNotice';
+import { getAuthSessionState } from '@/lib/supabase/session';
 import { AuthenticatedHomeHub } from '@/features/home/AuthenticatedHomeHub';
 import { MobileHomeHub } from '@/features/home/MobileHomeHub';
 import { HeroSection } from '@/features/home/HeroSection';
@@ -20,12 +21,16 @@ import { CtaSection } from '@/features/home/CtaSection';
 export const dynamic = 'force-dynamic';
 
 export default async function HomePage() {
-  const ctx = await getAuthenticatedContext();
+  const sessionState = await getAuthSessionState();
 
   // Signed-in students always receive the focused, app-like home dashboard
   // at every viewport width — no oversized marketing hero or promo sections.
-  if (ctx) {
-    return <AuthenticatedHomeHub ctx={ctx} />;
+  if (sessionState.status === 'ready') {
+    return <AuthenticatedHomeHub ctx={sessionState.context} />;
+  }
+
+  if (sessionState.status === 'profile_unavailable') {
+    return <ProfileUnavailableNotice retryHref="/" />;
   }
 
   return (

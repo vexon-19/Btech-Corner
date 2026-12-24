@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import { redirect } from 'next/navigation';
 import { Lock, ShieldCheck } from 'lucide-react';
+import { ProfileUnavailableNotice } from '@/components/auth/ProfileUnavailableNotice';
 import { isAdminRole } from '@/lib/admin-auth';
 import { getAuthSessionState } from '@/lib/supabase/session';
 import { AdminAccessDeniedCard } from '@/features/admin/AdminAccessDeniedCard';
@@ -16,6 +17,9 @@ export const metadata: Metadata = {
 
 export default async function AdminLoginPage() {
   const sessionState = await getAuthSessionState();
+  if (sessionState.status === 'profile_unavailable') {
+    return <ProfileUnavailableNotice retryHref="/admin/login" />;
+  }
   if (sessionState.status === 'ready' && isAdminRole(sessionState.context.profile.role)) {
     redirect('/admin');
   }

@@ -4,6 +4,7 @@ import { SITE_CONFIG } from '@/config/site';
 import { sanitizeInternalRedirectPath } from '@/lib/safe-redirect';
 import { isSupabaseConfigured } from '@/lib/supabase/config';
 import { getEnabledOAuthProviders } from '@/lib/supabase/oauth';
+import { ProfileUnavailableNotice } from '@/components/auth/ProfileUnavailableNotice';
 import { getAuthSessionState } from '@/lib/supabase/session';
 import { LoginForm } from '@/features/auth/LoginForm';
 
@@ -34,6 +35,9 @@ export default async function LoginPage({ searchParams }: LoginPageProps) {
   const safeNext = params.next
     ? sanitizeInternalRedirectPath(params.next, '')
     : '';
+  if (sessionState.status === 'profile_unavailable') {
+    return <ProfileUnavailableNotice retryHref={safeNext || '/'} />;
+  }
   if (sessionState.status === 'needs_onboarding') {
     redirect(safeNext ? `/onboarding?next=${encodeURIComponent(safeNext)}` : '/onboarding');
   }

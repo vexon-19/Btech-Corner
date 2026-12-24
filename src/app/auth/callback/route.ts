@@ -25,10 +25,39 @@ interface CallbackProfileRow {
   email_verified: boolean;
 }
 
+const CANONICAL_PRODUCTION_ORIGIN = 'https://btech-corner.vercel.app';
+const LEGACY_TEAM_ALIAS_HOSTS = new Set([
+  'btech-corner-shivanshusoni67-devs-projects.vercel.app',
+]);
+
+function isTransientHttpStatus(status: number): boolean {
+  return status === 0 || status === 408 || status === 429 || status >= 500;
+}
+
+function logCallbackDiagnostic(
+  level: 'warn' | 'error',
+  event: string,
+  meta: Record<string, unknown>,
+) {
+  const line = `[BTech Corner /auth/callback ${event}] ${JSON.stringify(meta)}`;
+  if (level === 'error') {
+    console.error(line);
+  } else {
+    console.warn(line);
+  }
+}
+
 export async function GET(request: Request) {
   const reqUrl = new URL(request.url);
   const origin = getRequestOrigin(request);
   const secure = shouldUseSecureCookie(request);
+  const incomingHost = (
+    request.headers.get('x-forwarded-host')?.split(',')[0]?.trim() ||
+    request.headers.get('host')?.split(':')[0]?.trim() ||
+    reqUrl.hostname
+  )
+    .toLowerCase()
+    .replace(/:\d+$/, '');
   const code = reqUrl.searchParams.get('code');
   const errorDesc =
     reqUrl.searchParams.get('error_description') || reqUrl.searchParams.get('error');
@@ -41,30 +70,56 @@ export async function GET(request: Request) {
   };
 
   if (errorDesc) {
-    if (process.env.NODE_ENV === 'development') {
-      console.error('[BTech Corner /auth/callback Provider Error]', {
-        error: reqUrl.searchParams.get('error'),
-        error_description: reqUrl.searchParams.get('error_description'),
-      });
-    }
+    logCallbackDiagnostic('warn', 'provider_error', {
+      host: incomingHost,
+      error: reqUrl.searchParams.get('error'),
+      errorDescription: reqUrl.searchParams.get('error_description'),
+    });
     const loginErr = new URL('/login', origin);
     loginErr.searchParams.set('oauth_error', errorDesc);
-    return applyNoStore(NextResponse.redirect(loginErr));
+    const errRes = NextResponse.redirect(loginErr, 303);
+    errRes.cookies.set(OAUTH_NEXT_COOKIE, '', { path: '/', maxAge: 0, sameSite: 'lax', secure });
+    return applyNoStore(errRes);
   }
 
   const cfg = getSupabaseConfig();
   if (!cfg) {
     const loginErr = new URL('/login', origin);
     loginErr.searchParams.set('oauth_error', 'Supabase environment variables are not configured.');
-    return applyNoStore(NextResponse.redirect(loginErr));
+    return applyNoStore(NextResponse.redirect(loginErr, 303));
   }
 
   if (!code) {
     // Hash-fragment / non-PKCE fallback
-    return applyNoStore(NextResponse.redirect(new URL('/auth/confirm', origin)));
+    return applyNoStore(NextResponse.redirect(new URL('/auth/confirm', origin), 303));
   }
 
   const cookieStore = await cookies();
+  const authCookieNames = cookieStore
+    .getAll()
+    .map((c) => c.name)
+    .filter((name) => name.startsWith('sb-') || name.startsWith('bc_'));
+  const hasCodeVerifierCookie = authCookieNames.some((name) =>
+    name.includes('code-verifier'),
+  );
+
+  // If Supabase returned ?code= to the legacy team alias without a PKCE verifier cookie
+  // on that host, forward to the canonical production origin where the verifier cookie lives.
+  if (LEGACY_TEAM_ALIAS_HOSTS.has(incomingHost) && !hasCodeVerifierCookie) {
+    logCallbackDiagnostic('warn', 'legacy_host_forward', {
+      host: incomingHost,
+      hasCode: true,
+      hasCodeVerifierCookie: false,
+      authCookieNames,
+    });
+    return applyNoStore(
+      NextResponse.redirect(
+        new URL(`/auth/callback${reqUrl.search}`, CANONICAL_PRODUCTION_ORIGIN),
+        307,
+      ),
+    );
+  }
+
   const cookiesToApply: { name: string; value: string; options: CookieOptions }[] = [];
 
   const supabase = createServerClient(cfg.url, cfg.anonKey, {
@@ -87,14 +142,16 @@ export async function GET(request: Request) {
   };
 
   if (error || !data?.session || !data?.user) {
-    if (process.env.NODE_ENV === 'development') {
-      console.error('[BTech Corner /auth/callback exchangeCodeForSession Error]', {
-        message: error?.message,
-        status: error?.status,
-        code: error?.code,
-        origin,
-      });
-    }
+    logCallbackDiagnostic('error', 'exchange_failed', {
+      host: incomingHost,
+      origin,
+      hasCode: true,
+      hasCodeVerifierCookie,
+      authCookieNames,
+      status: error?.status ?? null,
+      code: error?.code ?? null,
+      message: error?.message ?? 'No session returned.',
+    });
     const loginErr = new URL('/login', origin);
     loginErr.searchParams.set(
       'oauth_error',
@@ -111,15 +168,45 @@ export async function GET(request: Request) {
   const session = data.session;
   const userId = data.user.id;
 
-  const profileRes = await supabaseRestRequest<CallbackProfileRow[]>(
+  const rawSavedNext =
+    reqUrl.searchParams.get('next') || cookieStore.get(OAUTH_NEXT_COOKIE)?.value;
+  const safeNext = sanitizeInternalRedirectPath(rawSavedNext, '');
+
+  let profileRes = await supabaseRestRequest<CallbackProfileRow[]>(
     `/profiles?id=eq.${encodeURIComponent(userId)}&select=id,role,is_suspended,email_verified`,
-    { accessToken: session.access_token },
+    { accessToken: session.access_token, maxRetries: 2 },
   );
 
+  // Brief retry once if a transient network or 5xx error interrupts profile lookup.
+  if (profileRes.error && isTransientHttpStatus(profileRes.status)) {
+    profileRes = await supabaseRestRequest<CallbackProfileRow[]>(
+      `/profiles?id=eq.${encodeURIComponent(userId)}&select=id,role,is_suspended,email_verified`,
+      { accessToken: session.access_token, maxRetries: 1 },
+    );
+  }
+
   if (profileRes.error) {
-    if (process.env.NODE_ENV === 'development') {
-      console.error('[BTech Corner /auth/callback Profile Query Error]', profileRes.error);
+    logCallbackDiagnostic('error', 'profile_lookup_failed', {
+      host: incomingHost,
+      status: profileRes.status,
+      code: profileRes.code ?? null,
+      message: profileRes.error,
+      transient: isTransientHttpStatus(profileRes.status),
+    });
+
+    // Transient database failure: preserve the valid authenticated session cookies and
+    // proceed to the target route (which renders a retry state instead of bouncing to /login).
+    if (isTransientHttpStatus(profileRes.status)) {
+      const target = safeNext || '/';
+      const res = NextResponse.redirect(new URL(target, origin), 303);
+      attachAuthCookies(res);
+      setSessionCookies(res, session, true, { secure });
+      res.cookies.set(OAUTH_NEXT_COOKIE, '', { path: '/', maxAge: 0, sameSite: 'lax', secure });
+      return applyNoStore(res);
     }
+
+    // Permanent profile lookup error: clear cookies before returning to /login so
+    // /login does not bounce the user right back into an infinite redirect loop.
     const loginErr = new URL('/login', origin);
     loginErr.searchParams.set(
       'oauth_error',
@@ -129,16 +216,12 @@ export async function GET(request: Request) {
     );
     const errRes = NextResponse.redirect(loginErr, 303);
     attachAuthCookies(errRes);
-    setSessionCookies(errRes, session, true, { secure });
+    clearSessionCookies(errRes, { secure });
     errRes.cookies.set(OAUTH_NEXT_COOKIE, '', { path: '/', maxAge: 0, sameSite: 'lax', secure });
     return applyNoStore(errRes);
   }
 
   const profile = profileRes.data?.[0];
-
-  const rawSavedNext =
-    reqUrl.searchParams.get('next') || cookieStore.get(OAUTH_NEXT_COOKIE)?.value;
-  const safeNext = sanitizeInternalRedirectPath(rawSavedNext, '');
 
   if (!profile) {
     const onboardingTarget = safeNext

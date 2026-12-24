@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import { notFound, redirect } from 'next/navigation';
+import { ProfileUnavailableNotice } from '@/components/auth/ProfileUnavailableNotice';
 import { getDiscussionDetail } from '@/lib/community';
 import { getAuthSessionState } from '@/lib/supabase/session';
 import { DiscussionThreadView } from '@/features/community/DiscussionThreadView';
@@ -36,6 +37,9 @@ export default async function CommunityThreadPage({
 
   if (sessionState.status === 'unauthenticated') {
     redirect(`/login?next=${encodeURIComponent(`/community/${id}`)}`);
+  }
+  if (sessionState.status === 'profile_unavailable') {
+    return <ProfileUnavailableNotice retryHref={`/community/${encodeURIComponent(id)}`} />;
   }
   if (sessionState.status === 'needs_onboarding') {
     redirect('/onboarding');

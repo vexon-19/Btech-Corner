@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import { redirect } from 'next/navigation';
 import { ContextualGuestAccess } from '@/components/auth/ContextualGuestAccess';
+import { ProfileUnavailableNotice } from '@/components/auth/ProfileUnavailableNotice';
 import { getAcademicCatalog } from '@/lib/academics';
 import { getAuthSessionState } from '@/lib/supabase/session';
 import { getTeamsHubBundle } from '@/lib/teams';
@@ -34,6 +35,9 @@ export default async function TeamsPage({
 
   if (sessionState.status === 'unauthenticated') {
     return <ContextualGuestAccess variant="teams" nextPath={nextPath} />;
+  }
+  if (sessionState.status === 'profile_unavailable') {
+    return <ProfileUnavailableNotice retryHref={nextPath} />;
   }
   if (sessionState.status === 'needs_onboarding') {
     redirect(`/onboarding?next=${encodeURIComponent(nextPath)}`);

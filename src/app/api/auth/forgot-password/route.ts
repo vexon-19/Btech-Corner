@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { checkRateLimit, getClientIp } from '@/lib/rate-limit';
-import { getSiteUrl, isSupabaseConfigured } from '@/lib/supabase/config';
+import { getRequestOrigin, getSiteUrl, isSupabaseConfigured } from '@/lib/supabase/config';
 import { supabaseAuthRequest } from '@/lib/supabase/rest';
 import { forgotPasswordSchema } from '@/lib/validations/auth';
 
@@ -36,7 +36,7 @@ export async function POST(request: Request) {
     );
   }
 
-  const requestOrigin = new URL(request.url).origin;
+  const requestOrigin = getRequestOrigin(request);
   const siteUrl = getSiteUrl(requestOrigin);
   const redirectTo = encodeURIComponent(`${siteUrl}/auth/confirm?next=/reset-password`);
 

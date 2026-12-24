@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import { redirect } from 'next/navigation';
 import { Briefcase } from 'lucide-react';
 import { ContextualGuestAccess } from '@/components/auth/ContextualGuestAccess';
+import { ProfileUnavailableNotice } from '@/components/auth/ProfileUnavailableNotice';
 import { getApprovedOpportunities } from '@/lib/events-opportunities';
 import { getAuthSessionState } from '@/lib/supabase/session';
 import { OpportunitiesClient } from '@/features/events/OpportunitiesClient';
@@ -18,6 +19,9 @@ export default async function OpportunitiesPage() {
   const sessionState = await getAuthSessionState();
   if (sessionState.status === 'unauthenticated') {
     return <ContextualGuestAccess variant="opportunities" nextPath="/opportunities" />;
+  }
+  if (sessionState.status === 'profile_unavailable') {
+    return <ProfileUnavailableNotice retryHref="/opportunities" />;
   }
   if (sessionState.status === 'needs_onboarding') {
     redirect('/onboarding?next=%2Fopportunities');

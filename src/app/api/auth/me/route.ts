@@ -50,6 +50,13 @@ export async function GET(request: Request) {
   };
 
   const state = await getAuthSessionState({ user, accessToken });
+  if (state.status === 'profile_unavailable') {
+    const res = NextResponse.json(
+      { error: 'Temporarily unable to load academic profile.' },
+      { status: 503, headers: AUTH_NO_STORE_HEADERS },
+    );
+    return attachRefreshedCookies(res);
+  }
   if (state.status === 'unauthenticated') {
     const res = NextResponse.json(
       { isAuthenticated: false, needsOnboarding: false },

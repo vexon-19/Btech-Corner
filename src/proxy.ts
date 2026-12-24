@@ -49,8 +49,14 @@ const LEGACY_TEAM_ALIAS_HOSTS = new Set([
   'btech-corner-shivanshusoni67-devs-projects.vercel.app',
 ]);
 
+function hasOAuthCallbackParams(searchParams: URLSearchParams): boolean {
+  if (searchParams.has('code')) return true;
+  if (searchParams.has('error') && searchParams.has('error_description')) return true;
+  return false;
+}
+
 export async function proxy(request: NextRequest) {
-  const { pathname, search } = request.nextUrl;
+  const { pathname, search, searchParams } = request.nextUrl;
   const incomingHost = (
     request.headers.get('x-forwarded-host')?.split(',')[0]?.trim() ||
     request.headers.get('host')?.split(':')[0]?.trim() ||
@@ -58,6 +64,16 @@ export async function proxy(request: NextRequest) {
   )
     .toLowerCase()
     .replace(/:\d+$/, '');
+
+  // If Supabase falls back to SITE_URL root (/) with an OAuth ?code= or error params
+  // (e.g., when a deployment alias is configured as Site URL or Redirect URLs lag behind),
+  // forward straight to the canonical /auth/callback handler so PKCE exchange succeeds.
+  if (pathname === '/' && hasOAuthCallbackParams(searchParams)) {
+    const callbackTarget = LEGACY_TEAM_ALIAS_HOSTS.has(incomingHost)
+      ? new URL(`/auth/callback${search}`, CANONICAL_PRODUCTION_ORIGIN)
+      : new URL(`/auth/callback${search}`, request.url);
+    return applyNoStore(NextResponse.redirect(callbackTarget, 307));
+  }
 
   // Consolidate legacy Vercel team-alias visits onto the single canonical production origin
   // so OAuth redirects, cookies, and installed Android PWAs never split across hostnames.
