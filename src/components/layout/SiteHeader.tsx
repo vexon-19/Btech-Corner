@@ -131,7 +131,7 @@ export function SiteHeader() {
           <NavbarLogoMark priority />
 
           {/* Desktop Navigation */}
-          <nav aria-label="Primary Navigation" className="hidden items-center justify-center gap-1 xl:flex 2xl:gap-1.5">
+          <nav aria-label="Primary Navigation" className="hidden items-center justify-center gap-0.5 xl:flex 2xl:gap-1.5">
             {PRIMARY_NAV_ITEMS.map((item) => {
               const active =
                 item.href === '/' ? pathname === '/' : pathname.startsWith(item.href);
@@ -141,7 +141,7 @@ export function SiteHeader() {
                   href={item.href}
                   aria-current={active ? 'page' : undefined}
                   className={cn(
-                    'relative whitespace-nowrap rounded-full px-3 py-2 text-[13px] font-medium tracking-wide transition-colors duration-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)] 2xl:px-3.5',
+                    'relative whitespace-nowrap rounded-full px-2.5 py-2 text-[13px] font-medium tracking-wide transition-colors duration-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)] 2xl:px-3.5',
                     active
                       ? 'text-[var(--text-primary)]'
                       : 'text-[var(--text-secondary)] hover:bg-[var(--glass-surface-subtle)] hover:text-[var(--text-primary)]',
@@ -163,8 +163,10 @@ export function SiteHeader() {
             })}
           </nav>
 
-          {/* Right Controls — compact on mobile (Notifications + Profile + Menu); full controls on xl+ */}
+          {/* Right Controls — compact Install button on both mobile & desktop; auto-hides when installed */}
           <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
+            <InstallAppButton variant="header" />
+
             <div className="hidden xl:block">
               <ThemeCustomizer />
             </div>

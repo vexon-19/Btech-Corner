@@ -9,8 +9,18 @@ import React, {
   useSyncExternalStore,
 } from 'react';
 import Image from 'next/image';
-import { usePathname } from 'next/navigation';
-import { Download, PlusSquare, Share, X } from 'lucide-react';
+import {
+  CheckCircle2,
+  Download,
+  Laptop,
+  Menu,
+  MonitorDown,
+  MoreVertical,
+  PlusSquare,
+  Share,
+  Smartphone,
+  X,
+} from 'lucide-react';
 import { LiquidButton } from '@/components/ui/LiquidButton';
 
 interface BeforeInstallPromptEvent extends Event {
@@ -19,23 +29,43 @@ interface BeforeInstallPromptEvent extends Event {
   prompt(): Promise<void>;
 }
 
-interface PwaInstallContextValue {
-  isStandalone: boolean;
-  isIOSSafari: boolean;
-  canInstallNative: boolean;
-  triggerInstall: () => Promise<'accepted' | 'dismissed' | 'unavailable'>;
-  openIosGuide: () => void;
+export type InstallOs = 'android' | 'ios' | 'windows' | 'mac' | 'other';
+export type InstallBrowser = 'chrome' | 'edge' | 'safari' | 'firefox' | 'other';
+
+export interface InstallPlatformInfo {
+  os: InstallOs;
+  browser: InstallBrowser;
+  supportsManualGuide: boolean;
+  label: string;
 }
 
-const DISMISS_STORAGE_KEY = 'btech_corner_pwa_banner_dismissed_at';
-const DISMISS_COOLDOWN_MS = 14 * 24 * 60 * 60 * 1000; // 14 days
+interface PwaInstallContextValue {
+  isStandalone: boolean;
+  platform: InstallPlatformInfo;
+  canInstallNative: boolean;
+  canShowInstallAction: boolean;
+  actionTitle: string;
+  actionDescription: string;
+  triggerInstall: () => Promise<'accepted' | 'dismissed' | 'unavailable'>;
+  handleInstallClick: () => void;
+}
+
+const DEFAULT_PLATFORM: InstallPlatformInfo = {
+  os: 'other',
+  browser: 'other',
+  supportsManualGuide: false,
+  label: 'Install BTech Corner',
+};
 
 const PwaInstallContext = createContext<PwaInstallContextValue>({
   isStandalone: false,
-  isIOSSafari: false,
+  platform: DEFAULT_PLATFORM,
   canInstallNative: false,
+  canShowInstallAction: false,
+  actionTitle: 'Install BTech Corner',
+  actionDescription: 'Install as an app for quick access',
   triggerInstall: async () => 'unavailable',
-  openIosGuide: () => undefined,
+  handleInstallClick: () => undefined,
 });
 
 export function usePwaInstall() {
@@ -48,43 +78,110 @@ function detectStandalone(): boolean {
   return (
     window.matchMedia('(display-mode: standalone)').matches ||
     window.matchMedia('(display-mode: fullscreen)').matches ||
+    window.matchMedia('(display-mode: window-controls-overlay)').matches ||
     nav.standalone === true
   );
 }
 
-function detectIOSSafari(): boolean {
-  if (typeof window === 'undefined') return false;
+function detectInstallPlatform(): InstallPlatformInfo {
+  if (typeof window === 'undefined') return DEFAULT_PLATFORM;
+
   const ua = window.navigator.userAgent;
   const nav = window.navigator as Navigator & { maxTouchPoints?: number };
+  const platformStr = window.navigator.platform || '';
+
   const isIOS =
     /iPad|iPhone|iPod/.test(ua) ||
-    (window.navigator.platform === 'MacIntel' && (nav.maxTouchPoints ?? 0) > 1);
-  if (!isIOS) return false;
-  const isThirdPartyBrowser = /CriOS|FxiOS|OPiOS|EdgiOS|DuckDuckGo/.test(ua);
-  const isSafari = /Safari/.test(ua);
-  return isSafari && !isThirdPartyBrowser;
-}
+    (platformStr === 'MacIntel' && (nav.maxTouchPoints ?? 0) > 1);
+  const isAndroid = /Android/i.test(ua);
+  const isWindows = /Win/i.test(platformStr) || /Windows NT/i.test(ua);
+  const isMac = !isIOS && (/Mac/i.test(platformStr) || /Macintosh/i.test(ua));
 
-function isBannerDismissedRecently(): boolean {
-  try {
-    const raw = window.localStorage.getItem(DISMISS_STORAGE_KEY);
-    if (!raw) return false;
-    const ts = Number(raw);
-    return Number.isFinite(ts) && Date.now() - ts < DISMISS_COOLDOWN_MS;
-  } catch {
-    return false;
+  const isEdge = /EdgA|EdgiOS|Edg\//.test(ua);
+  const isFirefox = /Firefox|FxiOS/.test(ua);
+  const isOpera = /OPR\/|OPiOS/.test(ua);
+  const isSamsung = /SamsungBrowser/i.test(ua);
+  const isChrome = /Chrome|CriOS/.test(ua) && !isEdge && !isOpera && !isSamsung;
+  const isSafari = /Safari/.test(ua) && !/Chrome|CriOS|FxiOS|OPiOS|EdgiOS|Edg\/|DuckDuckGo/.test(ua);
+
+  const os: InstallOs = isIOS
+    ? 'ios'
+    : isAndroid
+      ? 'android'
+      : isWindows
+        ? 'windows'
+        : isMac
+          ? 'mac'
+          : 'other';
+
+  const browser: InstallBrowser = isEdge
+    ? 'edge'
+    : isChrome || isSamsung
+      ? 'chrome'
+      : isSafari
+        ? 'safari'
+        : isFirefox
+          ? 'firefox'
+          : 'other';
+
+  if (os === 'ios' && browser === 'safari') {
+    return {
+      os,
+      browser,
+      supportsManualGuide: true,
+      label: 'Add to Home Screen',
+    };
   }
+
+  if (os === 'windows' && (browser === 'chrome' || browser === 'edge')) {
+    return {
+      os,
+      browser,
+      supportsManualGuide: true,
+      label: 'Install on Windows',
+    };
+  }
+
+  if (os === 'mac' && (browser === 'safari' || browser === 'chrome' || browser === 'edge')) {
+    return {
+      os,
+      browser,
+      supportsManualGuide: true,
+      label: 'Install on Mac',
+    };
+  }
+
+  if (os === 'android' && (browser === 'chrome' || browser === 'edge')) {
+    return {
+      os,
+      browser,
+      supportsManualGuide: true,
+      label: 'Install App',
+    };
+  }
+
+  return {
+    os,
+    browser,
+    supportsManualGuide: false,
+    label: 'Install BTech Corner',
+  };
 }
 
 function subscribeDisplayMode(callback: () => void): () => void {
   if (typeof window === 'undefined') return () => undefined;
-  const media = window.matchMedia('(display-mode: standalone)');
-  const fullMedia = window.matchMedia('(display-mode: fullscreen)');
-  media.addEventListener?.('change', callback);
-  fullMedia.addEventListener?.('change', callback);
+  const queries = [
+    window.matchMedia('(display-mode: standalone)'),
+    window.matchMedia('(display-mode: fullscreen)'),
+    window.matchMedia('(display-mode: window-controls-overlay)'),
+  ];
+  for (const mq of queries) {
+    mq.addEventListener?.('change', callback);
+  }
   return () => {
-    media.removeEventListener?.('change', callback);
-    fullMedia.removeEventListener?.('change', callback);
+    for (const mq of queries) {
+      mq.removeEventListener?.('change', callback);
+    }
   };
 }
 
@@ -92,28 +189,243 @@ function subscribeStaticClient(): () => void {
   return () => undefined;
 }
 
+interface InstructionStep {
+  icon: React.ComponentType<{ className?: string }>;
+  content: React.ReactNode;
+}
+
+function getManualInstructions(platform: InstallPlatformInfo): {
+  title: string;
+  subtitle: string;
+  steps: InstructionStep[];
+  badgeIcon: React.ComponentType<{ className?: string }>;
+} {
+  if (platform.os === 'ios') {
+    return {
+      title: 'Add to Home Screen',
+      subtitle: 'Install BTech Corner on iPhone or iPad (Safari)',
+      badgeIcon: Smartphone,
+      steps: [
+        {
+          icon: Share,
+          content: (
+            <>
+              1. Tap the <strong className="text-[var(--text-primary)]">Share</strong> button in
+              Safari&apos;s toolbar.
+            </>
+          ),
+        },
+        {
+          icon: PlusSquare,
+          content: (
+            <>
+              2. Scroll down and tap{' '}
+              <strong className="text-[var(--text-primary)]">Add to Home Screen</strong>.
+            </>
+          ),
+        },
+        {
+          icon: CheckCircle2,
+          content: (
+            <>
+              3. Tap <strong className="text-[var(--text-primary)]">Add</strong> in the top-right
+              corner to launch BTech Corner like an app.
+            </>
+          ),
+        },
+      ],
+    };
+  }
+
+  if (platform.os === 'android') {
+    const browserName = platform.browser === 'edge' ? 'Edge' : 'Chrome';
+    return {
+      title: 'Install on Android',
+      subtitle: `Manual install steps for ${browserName}`,
+      badgeIcon: Smartphone,
+      steps: [
+        {
+          icon: MoreVertical,
+          content: (
+            <>
+              1. Tap the <strong className="text-[var(--text-primary)]">Menu</strong> icon in{' '}
+              {browserName}.
+            </>
+          ),
+        },
+        {
+          icon: Download,
+          content: (
+            <>
+              2. Choose <strong className="text-[var(--text-primary)]">Install app</strong> or{' '}
+              <strong className="text-[var(--text-primary)]">Add to Home screen</strong>.
+            </>
+          ),
+        },
+        {
+          icon: CheckCircle2,
+          content: (
+            <>
+              3. Confirm <strong className="text-[var(--text-primary)]">Install</strong> to open
+              BTech Corner in full-screen app mode.
+            </>
+          ),
+        },
+      ],
+    };
+  }
+
+  if (platform.os === 'windows') {
+    const browserName = platform.browser === 'edge' ? 'Microsoft Edge' : 'Google Chrome';
+    const menuPath =
+      platform.browser === 'edge'
+        ? 'Apps → Install BTech Corner'
+        : 'Cast, save, and share → Install page as app';
+    return {
+      title: 'Install on Windows',
+      subtitle: `Pin BTech Corner as a desktop app in ${browserName}`,
+      badgeIcon: Laptop,
+      steps: [
+        {
+          icon: MonitorDown,
+          content: (
+            <>
+              1. Click the <strong className="text-[var(--text-primary)]">Install</strong> icon on
+              the right side of the address bar.
+            </>
+          ),
+        },
+        {
+          icon: Menu,
+          content: (
+            <>
+              2. Or open the browser menu and select{' '}
+              <strong className="text-[var(--text-primary)]">{menuPath}</strong>.
+            </>
+          ),
+        },
+        {
+          icon: CheckCircle2,
+          content: (
+            <>
+              3. Click <strong className="text-[var(--text-primary)]">Install</strong> to launch it
+              in its own Windows app window.
+            </>
+          ),
+        },
+      ],
+    };
+  }
+
+  // macOS Safari vs Chrome/Edge
+  if (platform.browser === 'safari') {
+    return {
+      title: 'Install on Mac',
+      subtitle: 'Add BTech Corner to your Dock in Safari (macOS 14+)',
+      badgeIcon: Laptop,
+      steps: [
+        {
+          icon: Menu,
+          content: (
+            <>
+              1. Open the <strong className="text-[var(--text-primary)]">File</strong> menu in
+              Safari&apos;s top bar (or tap <strong className="text-[var(--text-primary)]">Share</strong>).
+            </>
+          ),
+        },
+        {
+          icon: PlusSquare,
+          content: (
+            <>
+              2. Select <strong className="text-[var(--text-primary)]">Add to Dock…</strong>.
+            </>
+          ),
+        },
+        {
+          icon: CheckCircle2,
+          content: (
+            <>
+              3. Click <strong className="text-[var(--text-primary)]">Add</strong> to open BTech
+              Corner directly from your Mac Dock.
+            </>
+          ),
+        },
+      ],
+    };
+  }
+
+  const macBrowserName = platform.browser === 'edge' ? 'Microsoft Edge' : 'Google Chrome';
+  return {
+    title: 'Install on Mac',
+    subtitle: `Create a standalone app window in ${macBrowserName}`,
+    badgeIcon: Laptop,
+    steps: [
+      {
+        icon: MonitorDown,
+        content: (
+          <>
+            1. Click the <strong className="text-[var(--text-primary)]">Install</strong> icon in the
+            right end of the address bar.
+          </>
+        ),
+      },
+      {
+        icon: Menu,
+        content: (
+          <>
+            2. Or open the browser menu and select{' '}
+            <strong className="text-[var(--text-primary)]">
+              {platform.browser === 'edge'
+                ? 'Apps → Install BTech Corner'
+                : 'Cast, save, and share → Install page as app'}
+            </strong>
+            .
+          </>
+        ),
+      },
+      {
+        icon: CheckCircle2,
+        content: (
+          <>
+            3. Click <strong className="text-[var(--text-primary)]">Install</strong> to launch BTech
+            Corner like a desktop app.
+          </>
+        ),
+      },
+    ],
+  };
+}
+
+let cachedPlatformSnapshot: InstallPlatformInfo | null = null;
+function getClientPlatformSnapshot(): InstallPlatformInfo {
+  if (!cachedPlatformSnapshot) {
+    cachedPlatformSnapshot = detectInstallPlatform();
+  }
+  return cachedPlatformSnapshot;
+}
+
 export function PwaProvider({ children }: { children: React.ReactNode }) {
-  const pathname = usePathname();
   const [deferredPrompt, setDeferredPrompt] = useState<BeforeInstallPromptEvent | null>(null);
   const [installedViaEvent, setInstalledViaEvent] = useState(false);
-  const [iosGuideOpen, setIosGuideOpen] = useState(false);
-  const [bannerEligible, setBannerEligible] = useState(false);
-  const [bannerTimerElapsed, setBannerTimerElapsed] = useState(false);
+  const [guideOpen, setGuideOpen] = useState(false);
 
   const detectedStandalone = useSyncExternalStore(
     subscribeDisplayMode,
     detectStandalone,
     () => false,
   );
-  const detectedIosSafari = useSyncExternalStore(
+  const platform = useSyncExternalStore(
     subscribeStaticClient,
-    detectIOSSafari,
-    () => false,
+    getClientPlatformSnapshot,
+    () => DEFAULT_PLATFORM,
   );
-  const isStandalone = detectedStandalone || installedViaEvent;
-  const isIOSSafari = !isStandalone && detectedIosSafari;
 
-  // Register privacy-safe service worker strictly in production over HTTPS or localhost
+  const isStandalone = detectedStandalone || installedViaEvent;
+  const canInstallNative = Boolean(deferredPrompt) && !isStandalone;
+  const canShowInstallAction =
+    !isStandalone && (canInstallNative || platform.supportsManualGuide);
+
+  // Register the single privacy-safe service worker strictly in production over HTTPS or localhost
   useEffect(() => {
     if (typeof window === 'undefined') return;
     if (!('serviceWorker' in navigator)) return;
@@ -126,23 +438,21 @@ export function PwaProvider({ children }: { children: React.ReactNode }) {
     if (!isSecure) return;
 
     let registrationRef: ServiceWorkerRegistration | null = null;
+    const onVisibility = () => {
+      if (document.visibilityState === 'visible') {
+        registrationRef?.update().catch(() => undefined);
+      }
+    };
 
     const register = () => {
       navigator.serviceWorker
         .register('/sw.js', { scope: '/', updateViaCache: 'none' })
         .then((reg) => {
           registrationRef = reg;
-          // Trigger update check when user returns to the app tab/window
-          const onVisibility = () => {
-            if (document.visibilityState === 'visible') {
-              registrationRef?.update().catch(() => undefined);
-            }
-          };
           document.addEventListener('visibilitychange', onVisibility);
-          return () => document.removeEventListener('visibilitychange', onVisibility);
         })
         .catch(() => {
-          // Silently ignore SW registration errors on restricted WebViews
+          // Silently ignore SW registration failures in restricted WebViews
         });
     };
 
@@ -150,33 +460,27 @@ export function PwaProvider({ children }: { children: React.ReactNode }) {
       register();
     } else {
       window.addEventListener('load', register, { once: true });
-      return () => window.removeEventListener('load', register);
     }
+
+    return () => {
+      window.removeEventListener('load', register);
+      document.removeEventListener('visibilitychange', onVisibility);
+    };
   }, []);
 
-  // Track beforeinstallprompt and appinstalled events
+  // Capture beforeinstallprompt and appinstalled events without automatic popups
   useEffect(() => {
     if (typeof window === 'undefined') return;
 
     const onBeforeInstallPrompt = (event: Event) => {
       event.preventDefault();
       setDeferredPrompt(event as BeforeInstallPromptEvent);
-      if (!detectStandalone() && !isBannerDismissedRecently()) {
-        setBannerEligible(true);
-      }
     };
 
     const onAppInstalled = () => {
       setDeferredPrompt(null);
       setInstalledViaEvent(true);
-      setBannerEligible(false);
-      setBannerTimerElapsed(false);
-      setIosGuideOpen(false);
-      try {
-        window.localStorage.removeItem(DISMISS_STORAGE_KEY);
-      } catch {
-        // ignore storage errors
-      }
+      setGuideOpen(false);
     };
 
     window.addEventListener('beforeinstallprompt', onBeforeInstallPrompt);
@@ -188,22 +492,15 @@ export function PwaProvider({ children }: { children: React.ReactNode }) {
     };
   }, []);
 
-  // Delay non-intrusive mobile install banner slightly so initial page load stays clean
+  // Close guide on Escape
   useEffect(() => {
-    if (!bannerEligible || isStandalone || !deferredPrompt) return;
-    const timer = window.setTimeout(() => setBannerTimerElapsed(true), 3500);
-    return () => window.clearTimeout(timer);
-  }, [bannerEligible, deferredPrompt, isStandalone]);
-
-  const dismissBanner = useCallback(() => {
-    setBannerTimerElapsed(false);
-    setBannerEligible(false);
-    try {
-      window.localStorage.setItem(DISMISS_STORAGE_KEY, String(Date.now()));
-    } catch {
-      // ignore storage errors
-    }
-  }, []);
+    if (!guideOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setGuideOpen(false);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [guideOpen]);
 
   const triggerInstall = useCallback(async () => {
     if (!deferredPrompt) return 'unavailable' as const;
@@ -211,102 +508,69 @@ export function PwaProvider({ children }: { children: React.ReactNode }) {
       await deferredPrompt.prompt();
       const choice = await deferredPrompt.userChoice;
       setDeferredPrompt(null);
-      setBannerTimerElapsed(false);
-      setBannerEligible(false);
-      if (choice.outcome === 'dismissed') {
-        try {
-          window.localStorage.setItem(DISMISS_STORAGE_KEY, String(Date.now()));
-        } catch {
-          // ignore
-        }
-      }
       return choice.outcome;
     } catch {
       return 'unavailable' as const;
     }
   }, [deferredPrompt]);
 
-  const bannerVisible = bannerTimerElapsed && bannerEligible && !isStandalone && Boolean(deferredPrompt);
+  const handleInstallClick = useCallback(() => {
+    if (isStandalone) return;
+    if (deferredPrompt) {
+      void triggerInstall();
+    } else if (platform.supportsManualGuide) {
+      setGuideOpen(true);
+    }
+  }, [deferredPrompt, isStandalone, platform.supportsManualGuide, triggerInstall]);
 
-  const openIosGuide = useCallback(() => {
-    setIosGuideOpen(true);
-  }, []);
+  const actionTitle = canInstallNative
+    ? platform.os === 'windows'
+      ? 'Install on Windows'
+      : platform.os === 'mac'
+        ? 'Install on Mac'
+        : 'Install BTech Corner'
+    : platform.label;
 
-  const hideBannerOnRoute =
-    pathname.startsWith('/admin') ||
-    pathname.startsWith('/login') ||
-    pathname.startsWith('/register') ||
-    pathname.startsWith('/onboarding') ||
-    pathname === '/ai-assistant';
+  const actionDescription = canInstallNative
+    ? 'Launch in standalone app mode on this device'
+    : platform.os === 'ios'
+      ? 'Safari steps: Share → Add to Home Screen'
+      : platform.os === 'mac' && platform.browser === 'safari'
+        ? 'Safari steps: File → Add to Dock'
+        : 'View browser install instructions';
+
+  const manualGuide = getManualInstructions(platform);
+  const BadgeIcon = manualGuide.badgeIcon;
 
   return (
     <PwaInstallContext.Provider
       value={{
         isStandalone,
-        isIOSSafari,
-        canInstallNative: Boolean(deferredPrompt) && !isStandalone,
+        platform,
+        canInstallNative,
+        canShowInstallAction,
+        actionTitle,
+        actionDescription,
         triggerInstall,
-        openIosGuide,
+        handleInstallClick,
       }}
     >
       {children}
 
-      {/* One-time compact mobile install prompt (Android/Chromium only; clear of SHREE AI launcher & bottom nav) */}
-      {bannerVisible && deferredPrompt && !isStandalone && !hideBannerOnRoute && (
-        <div
-          role="region"
-          aria-label="Install BTech Corner App"
-          className="fixed right-[4.75rem] bottom-[calc(4.75rem+env(safe-area-inset-bottom))] left-3 z-40 sm:right-auto sm:bottom-5 sm:left-5 sm:w-80 xl:hidden"
-        >
-          <div className="liquid-panel-strong flex items-center gap-2.5 rounded-2xl border-[var(--accent-border)] p-2.5 shadow-lg">
-            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-[var(--glass-stroke)] bg-white p-1">
-              <Image
-                src="/images/btech-corner-mark.png"
-                alt="BTech Corner"
-                width={28}
-                height={28}
-                className="h-7 w-7 object-contain"
-              />
-            </div>
-            <div className="min-w-0 flex-1">
-              <p className="truncate text-xs font-semibold text-[var(--text-primary)]">
-                Install BTech Corner
-              </p>
-              <p className="truncate text-[10px] text-[var(--text-secondary)]">
-                Fast app-like access on your phone
-              </p>
-            </div>
-            <button
-              type="button"
-              onClick={() => void triggerInstall()}
-              className="inline-flex shrink-0 items-center gap-1 rounded-full bg-[var(--accent)] px-3 py-1.5 text-[11px] font-semibold text-[var(--accent-foreground)] transition-opacity hover:opacity-90"
-            >
-              <Download className="h-3 w-3" aria-hidden="true" />
-              Install
-            </button>
-            <button
-              type="button"
-              onClick={dismissBanner}
-              aria-label="Dismiss install suggestion"
-              className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-[var(--text-muted)] hover:bg-[var(--glass-surface-subtle)] hover:text-[var(--text-primary)]"
-            >
-              <X className="h-3.5 w-3.5" aria-hidden="true" />
-            </button>
-          </div>
-        </div>
-      )}
-
-      {/* iOS Safari Add to Home Screen Guide (never shows a fake native install button) */}
-      {iosGuideOpen && (
+      {/* On-demand cross-platform manual install instructions dialog (never shown automatically) */}
+      {guideOpen && !isStandalone && (
         <div
           role="dialog"
           aria-modal="true"
-          aria-label="Add BTech Corner to Home Screen"
-          className="fixed inset-0 z-[70] flex items-end justify-center bg-slate-950/45 p-3 pb-[max(1rem,env(safe-area-inset-bottom))] backdrop-blur-sm sm:items-center"
+          aria-label={manualGuide.title}
+          className="fixed inset-0 z-[70] flex items-end justify-center bg-slate-950/45 p-3 pb-[max(1rem,env(safe-area-inset-bottom))] backdrop-blur-sm sm:items-center sm:p-4"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setGuideOpen(false);
+          }}
         >
           <div className="liquid-panel-strong w-full max-w-sm space-y-4 rounded-3xl p-5">
             <div className="flex items-start justify-between gap-3">
-              <div className="flex items-center gap-3">
+              <div className="flex min-w-0 items-center gap-3">
                 <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border border-[var(--glass-stroke)] bg-white p-1.5">
                   <Image
                     src="/images/btech-corner-mark.png"
@@ -316,60 +580,46 @@ export function PwaProvider({ children }: { children: React.ReactNode }) {
                     className="h-8 w-8 object-contain"
                   />
                 </div>
-                <div>
-                  <h2 className="font-serif text-lg font-medium text-[var(--text-primary)]">
-                    Add to Home Screen
+                <div className="min-w-0">
+                  <h2 className="flex items-center gap-1.5 font-serif text-lg font-medium text-[var(--text-primary)]">
+                    <BadgeIcon className="h-4 w-4 shrink-0 text-[var(--accent)]" aria-hidden="true" />
+                    <span className="truncate">{manualGuide.title}</span>
                   </h2>
-                  <p className="text-[11px] text-[var(--text-secondary)]">
-                    Install BTech Corner on iPhone or iPad
-                  </p>
+                  <p className="text-xs text-[var(--text-secondary)]">{manualGuide.subtitle}</p>
                 </div>
               </div>
               <button
                 type="button"
-                onClick={() => setIosGuideOpen(false)}
-                aria-label="Close instructions"
-                className="rounded-full p-1 text-[var(--text-muted)] hover:bg-[var(--glass-surface-subtle)]"
+                onClick={() => setGuideOpen(false)}
+                aria-label="Close installation instructions"
+                className="shrink-0 rounded-full p-1.5 text-[var(--text-muted)] transition-colors hover:bg-[var(--glass-surface-subtle)] hover:text-[var(--text-primary)]"
               >
                 <X className="h-4 w-4" aria-hidden="true" />
               </button>
             </div>
 
-            <ol className="space-y-2.5 text-xs text-[var(--text-secondary)]">
-              <li className="flex items-center gap-2.5 rounded-xl border border-[var(--glass-stroke)] bg-[var(--glass-surface-subtle)] p-3">
-                <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[var(--accent-soft)] text-[var(--accent)]">
-                  <Share className="h-3.5 w-3.5" aria-hidden="true" />
-                </span>
-                <span>
-                  1. Tap the <strong className="text-[var(--text-primary)]">Share</strong> button in
-                  Safari&apos;s toolbar.
-                </span>
-              </li>
-              <li className="flex items-center gap-2.5 rounded-xl border border-[var(--glass-stroke)] bg-[var(--glass-surface-subtle)] p-3">
-                <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[var(--accent-soft)] text-[var(--accent)]">
-                  <PlusSquare className="h-3.5 w-3.5" aria-hidden="true" />
-                </span>
-                <span>
-                  2. Scroll down and tap{' '}
-                  <strong className="text-[var(--text-primary)]">Add to Home Screen</strong>.
-                </span>
-              </li>
-              <li className="flex items-center gap-2.5 rounded-xl border border-[var(--glass-stroke)] bg-[var(--glass-surface-subtle)] p-3">
-                <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-emerald-500/15 font-mono text-xs font-bold text-emerald-700 dark:text-emerald-300">
-                  3
-                </span>
-                <span>
-                  3. Tap <strong className="text-[var(--text-primary)]">Add</strong> in the top-right
-                  corner to launch BTech Corner like an app.
-                </span>
-              </li>
+            <ol className="space-y-2.5 text-sm text-[var(--text-secondary)]">
+              {manualGuide.steps.map((step, index) => {
+                const StepIcon = step.icon;
+                return (
+                  <li
+                    key={index}
+                    className="flex items-center gap-3 rounded-xl border border-[var(--glass-stroke)] bg-[var(--glass-surface-subtle)] p-3"
+                  >
+                    <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[var(--accent-soft)] text-[var(--accent)]">
+                      <StepIcon className="h-4 w-4" aria-hidden="true" />
+                    </span>
+                    <span className="leading-snug">{step.content}</span>
+                  </li>
+                );
+              })}
             </ol>
 
             <LiquidButton
               type="button"
               variant="primary"
               size="md"
-              onClick={() => setIosGuideOpen(false)}
+              onClick={() => setGuideOpen(false)}
               className="w-full rounded-full"
             >
               Got it
