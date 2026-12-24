@@ -226,7 +226,7 @@ export async function supabaseAuthRequest<T>(
     const { payload, rawText } = await safeParseResponse(res);
 
     if (!res.ok) {
-      const code = extractStringField(payload, ['code', 'error_code']);
+      const code = extractStringField(payload, ['error_code', 'code']);
       const details = extractStringField(payload, ['details']);
       const hint = extractStringField(payload, ['hint']);
       const message = parseSupabaseError(payload, rawText, 'Authentication request failed.');
@@ -586,7 +586,7 @@ export async function supabaseRestRequest<T>(
       const { payload, rawText } = await safeParseResponse(res);
 
       if (!res.ok) {
-        const code = extractStringField(payload, ['code', 'error_code']);
+        const code = extractStringField(payload, ['error_code', 'code']);
         const details = extractStringField(payload, ['details']);
         const hint = extractStringField(payload, ['hint']);
         const message = parseSupabaseError(

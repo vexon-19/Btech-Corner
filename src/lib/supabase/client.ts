@@ -21,7 +21,16 @@ export function createBrowserSupabaseClient(): SupabaseClient {
     );
   }
 
-  browserClient = createBrowserClient(supabaseUrl, supabaseAnonKey);
+  // Browser client is used strictly to initiate PKCE OAuth (`signInWithOAuth`).
+  // Disable client-side auto-refresh and URL session detection so the server's
+  // single-flight HttpOnly cookie refresh never races with browser token rotation.
+  browserClient = createBrowserClient(supabaseUrl, supabaseAnonKey, {
+    auth: {
+      autoRefreshToken: false,
+      detectSessionInUrl: false,
+      persistSession: true,
+    },
+  });
   return browserClient;
 }
 

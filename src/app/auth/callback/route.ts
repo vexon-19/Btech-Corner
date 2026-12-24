@@ -102,9 +102,9 @@ export async function GET(request: Request) {
         ? `OAuth code exchange failed: ${error?.message || 'No session returned.'}`
         : 'Could not complete social sign-in verification. Please try again.',
     );
-    const errRes = NextResponse.redirect(loginErr);
+    const errRes = NextResponse.redirect(loginErr, 303);
     attachAuthCookies(errRes);
-    errRes.cookies.delete(OAUTH_NEXT_COOKIE);
+    errRes.cookies.set(OAUTH_NEXT_COOKIE, '', { path: '/', maxAge: 0, sameSite: 'lax', secure });
     return applyNoStore(errRes);
   }
 
@@ -127,10 +127,10 @@ export async function GET(request: Request) {
         ? `Authenticated via OAuth, but database profile lookup failed: ${profileRes.error}`
         : 'Account authenticated, but academic profile lookup failed. Ensure database migrations are applied.',
     );
-    const errRes = NextResponse.redirect(loginErr);
+    const errRes = NextResponse.redirect(loginErr, 303);
     attachAuthCookies(errRes);
     setSessionCookies(errRes, session, true, { secure });
-    errRes.cookies.delete(OAUTH_NEXT_COOKIE);
+    errRes.cookies.set(OAUTH_NEXT_COOKIE, '', { path: '/', maxAge: 0, sameSite: 'lax', secure });
     return applyNoStore(errRes);
   }
 
@@ -144,10 +144,10 @@ export async function GET(request: Request) {
     const onboardingTarget = safeNext
       ? `/onboarding?next=${encodeURIComponent(safeNext)}`
       : '/onboarding';
-    const res = NextResponse.redirect(new URL(onboardingTarget, origin));
+    const res = NextResponse.redirect(new URL(onboardingTarget, origin), 303);
     attachAuthCookies(res);
     setSessionCookies(res, session, true, { secure });
-    res.cookies.delete(OAUTH_NEXT_COOKIE);
+    res.cookies.set(OAUTH_NEXT_COOKIE, '', { path: '/', maxAge: 0, sameSite: 'lax', secure });
     return applyNoStore(res);
   }
 
@@ -158,10 +158,10 @@ export async function GET(request: Request) {
       'oauth_error',
       'This account has been suspended by an administrator.',
     );
-    const res = NextResponse.redirect(suspendedUrl);
+    const res = NextResponse.redirect(suspendedUrl, 303);
     attachAuthCookies(res);
-    clearSessionCookies(res);
-    res.cookies.delete(OAUTH_NEXT_COOKIE);
+    clearSessionCookies(res, { secure });
+    res.cookies.set(OAUTH_NEXT_COOKIE, '', { path: '/', maxAge: 0, sameSite: 'lax', secure });
     return applyNoStore(res);
   }
 
@@ -175,9 +175,9 @@ export async function GET(request: Request) {
 
   const destination = safeNext || '/';
 
-  const res = NextResponse.redirect(new URL(destination, origin));
+  const res = NextResponse.redirect(new URL(destination, origin), 303);
   attachAuthCookies(res);
   setSessionCookies(res, session, true, { secure });
-  res.cookies.delete(OAUTH_NEXT_COOKIE);
+  res.cookies.set(OAUTH_NEXT_COOKIE, '', { path: '/', maxAge: 0, sameSite: 'lax', secure });
   return applyNoStore(res);
 }

@@ -13,8 +13,8 @@ export const REFRESH_TOKEN_COOKIE = 'bc_refresh_token';
 export const REMEMBER_COOKIE = 'bc_session_remember';
 export const SUPABASE_AUTH_COOKIE_RE = /^sb-[a-z0-9-]+-auth-token(?:\.(\d+))?$/i;
 
-const THIRTY_DAYS_SECONDS = 60 * 60 * 24 * 30;
-const REFRESH_CACHE_TTL_MS = 10_000;
+export const THIRTY_DAYS_SECONDS = 60 * 60 * 24 * 30;
+const REFRESH_CACHE_TTL_MS = 15_000;
 const REFRESH_CACHE_MAX_ENTRIES = 200;
 
 export const AUTH_NO_STORE_HEADERS = {
@@ -67,17 +67,34 @@ function isTransientHttpStatus(status: number): boolean {
   return status === 0 || status === 408 || status === 429 || status >= 500;
 }
 
-function isDefinitiveInvalidToken(status: number, code?: string | null): boolean {
+function isDefinitiveInvalidToken(
+  status: number,
+  code?: string | null,
+  message?: string | null,
+): boolean {
   if (status === 401 || status === 403) return true;
-  if (status === 400) return true;
   if (
     code === 'refresh_token_not_found' ||
     code === 'refresh_token_already_used' ||
     code === 'session_not_found' ||
     code === 'invalid_grant' ||
+    code === 'invalid_refresh_token' ||
+    code === 'bad_jwt' ||
+    code === 'otp_expired' ||
     code === 'user_not_found'
   ) {
     return true;
+  }
+  if (status === 400) {
+    const lower = (message ?? '').toLowerCase();
+    if (
+      lower.includes('refresh token') ||
+      lower.includes('invalid grant') ||
+      lower.includes('session not found') ||
+      lower.includes('jwt')
+    ) {
+      return true;
+    }
   }
   return false;
 }
@@ -133,8 +150,21 @@ export function normalizeSsrCookieOptions(
   rememberMe: boolean,
   secure: boolean,
 ): CookieOptions {
-  const normalized: CookieOptions = { ...options, secure };
-  if (!rememberMe && value !== '' && normalized.maxAge !== 0) {
+  const normalized: CookieOptions = {
+    ...options,
+    path: options.path ?? '/',
+    sameSite: options.sameSite ?? 'lax',
+    secure,
+  };
+  if (value === '' || normalized.maxAge === 0) {
+    return normalized;
+  }
+  if (rememberMe) {
+    // Guarantee persistent cookies survive closing the installed Android/iOS PWA from Recent Apps.
+    const existingMaxAge = typeof normalized.maxAge === 'number' ? normalized.maxAge : 0;
+    normalized.maxAge = Math.max(existingMaxAge, THIRTY_DAYS_SECONDS);
+    normalized.expires = new Date(Date.now() + normalized.maxAge * 1000);
+  } else {
     delete normalized.maxAge;
     delete normalized.expires;
   }
@@ -250,18 +280,66 @@ export function setSessionCookies(
   });
 }
 
-export function clearSessionCookies(response: NextResponse) {
-  response.cookies.set(ACCESS_TOKEN_COOKIE, '', { path: '/', maxAge: 0, httpOnly: true, sameSite: 'lax' });
-  response.cookies.set(REFRESH_TOKEN_COOKIE, '', { path: '/', maxAge: 0, httpOnly: true, sameSite: 'lax' });
-  response.cookies.set(REMEMBER_COOKIE, '', { path: '/', maxAge: 0, httpOnly: true, sameSite: 'lax' });
+export function clearSessionCookies(
+  response: NextResponse,
+  options?: { secure?: boolean },
+) {
+  const secure = options?.secure ?? process.env.NODE_ENV === 'production';
+  response.cookies.set(ACCESS_TOKEN_COOKIE, '', {
+    path: '/',
+    maxAge: 0,
+    httpOnly: true,
+    sameSite: 'lax',
+    secure,
+  });
+  response.cookies.set(REFRESH_TOKEN_COOKIE, '', {
+    path: '/',
+    maxAge: 0,
+    httpOnly: true,
+    sameSite: 'lax',
+    secure,
+  });
+  response.cookies.set(REMEMBER_COOKIE, '', {
+    path: '/',
+    maxAge: 0,
+    httpOnly: true,
+    sameSite: 'lax',
+    secure,
+  });
 }
 
-export function clearAllAuthCookies(response: NextResponse, existingCookies: SimpleCookie[]) {
-  clearSessionCookies(response);
+export function clearAllAuthCookies(
+  response: NextResponse,
+  existingCookies: SimpleCookie[],
+  options?: { secure?: boolean },
+) {
+  const secure = options?.secure ?? process.env.NODE_ENV === 'production';
+  clearSessionCookies(response, { secure });
   for (const existing of existingCookies) {
     if (SUPABASE_AUTH_COOKIE_RE.test(existing.name)) {
-      response.cookies.set(existing.name, '', { path: '/', maxAge: 0 });
+      response.cookies.set(existing.name, '', {
+        path: '/',
+        maxAge: 0,
+        sameSite: 'lax',
+        secure,
+      });
     }
+  }
+}
+
+export function getJwtFreshnessTimestamp(accessToken?: string): number {
+  if (!accessToken) return 0;
+  const parts = accessToken.split('.');
+  if (parts.length !== 3) return 0;
+  try {
+    const base64 = parts[1].replace(/-/g, '+').replace(/_/g, '/');
+    const json = atob(base64);
+    const payload = JSON.parse(json) as { iat?: unknown; exp?: unknown };
+    if (typeof payload.iat === 'number') return payload.iat;
+    if (typeof payload.exp === 'number') return payload.exp;
+    return 0;
+  } catch {
+    return 0;
   }
 }
 
@@ -325,7 +403,7 @@ async function refreshSessionSingleFlight(refreshToken: string): Promise<Refresh
       });
     }
 
-    if (isTransientHttpStatus(refreshRes.status) && !isDefinitiveInvalidToken(refreshRes.status, refreshRes.code)) {
+    if (!isDefinitiveInvalidToken(refreshRes.status, refreshRes.code, refreshRes.error)) {
       return {
         status: 'transient_error',
         statusCode: refreshRes.status,
@@ -421,18 +499,34 @@ export async function resolveFromCookiesDetailed(
   const bcRefresh = cookieList.find((c) => c.name === REFRESH_TOKEN_COOKIE)?.value;
   const ssrTokens = extractSsrTokensFromCookies(cookieList);
 
+  const bcFreshness = getJwtFreshnessTimestamp(bcAccess);
+  const ssrFreshness = getJwtFreshnessTimestamp(ssrTokens?.accessToken);
+  const preferSsr = ssrFreshness > bcFreshness;
+
   const bcValid = Boolean(bcAccess && !isJwtTokenExpired(bcAccess, skewSeconds));
   const ssrValid = Boolean(ssrTokens?.accessToken && !isJwtTokenExpired(ssrTokens.accessToken, skewSeconds));
 
-  const candidateAccess = bcValid
-    ? bcAccess
-    : ssrValid
+  const candidateAccess = preferSsr
+    ? ssrValid
       ? ssrTokens?.accessToken
-      : undefined;
-  const primaryRefresh = bcRefresh || ssrTokens?.refreshToken;
+      : bcValid
+        ? bcAccess
+        : undefined
+    : bcValid
+      ? bcAccess
+      : ssrValid
+        ? ssrTokens?.accessToken
+        : undefined;
+
+  // Prefer the refresh token belonging to whichever cookie pair holds the fresher JWT
+  const primaryRefresh = preferSsr
+    ? ssrTokens?.refreshToken || bcRefresh
+    : bcRefresh || ssrTokens?.refreshToken;
   const alternateRefresh =
     bcRefresh && ssrTokens?.refreshToken && ssrTokens.refreshToken !== bcRefresh
-      ? ssrTokens.refreshToken
+      ? preferSsr
+        ? bcRefresh
+        : ssrTokens.refreshToken
       : undefined;
 
   const firstAttempt = await resolveVerifiedTokenDetailed(

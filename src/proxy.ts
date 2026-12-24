@@ -177,12 +177,12 @@ export async function proxy(request: NextRequest) {
   // Definitive invalid/revoked/expired credentials with no valid refresh token.
   if (isProtected) {
     const redirectRes = NextResponse.redirect(buildLoginRedirect(request, pathname, search));
-    clearAllAuthCookies(redirectRes, allCookies);
+    clearAllAuthCookies(redirectRes, allCookies, { secure });
     return applyNoStore(redirectRes);
   }
 
   const publicRes = NextResponse.next();
-  clearAllAuthCookies(publicRes, allCookies);
+  clearAllAuthCookies(publicRes, allCookies, { secure });
   return applyNoStore(publicRes);
 }
 

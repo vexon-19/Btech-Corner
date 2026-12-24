@@ -164,15 +164,18 @@ export function SiteHeader() {
           </nav>
 
           {/* Right Controls — compact Install button on both mobile & desktop; auto-hides when installed */}
-          <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
-            <InstallAppButton variant="header" />
+          <div className="flex shrink-0 items-center gap-1 sm:gap-2">
+            <InstallAppButton
+              variant="header"
+              compactMobile={Boolean(session.isAuthenticated && session.user)}
+            />
 
             <div className="hidden xl:block">
               <ThemeCustomizer />
             </div>
 
             {session.isAuthenticated && session.user ? (
-              <div className="flex items-center gap-1.5 sm:gap-2">
+              <div className="flex items-center gap-1 sm:gap-2">
                 <NotificationBell />
                 <ProfileAvatarMenu
                   user={session.user}

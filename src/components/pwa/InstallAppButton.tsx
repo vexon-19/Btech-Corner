@@ -7,10 +7,12 @@ import { cn } from '@/lib/utils';
 
 export function InstallAppButton({
   variant = 'footer',
+  compactMobile = false,
   onAction,
   className,
 }: {
   variant?: 'header' | 'footer' | 'drawer';
+  compactMobile?: boolean;
   onAction?: () => void;
   className?: string;
 }) {
@@ -40,12 +42,15 @@ export function InstallAppButton({
         title={actionTitle}
         aria-label={actionTitle}
         className={cn(
-          'inline-flex h-8 shrink-0 items-center justify-center gap-1 whitespace-nowrap rounded-full border border-[var(--accent-border)] bg-[var(--accent-soft)] px-2.5 text-xs font-semibold text-[var(--accent)] transition-all duration-150 hover:bg-[var(--accent)] hover:text-[var(--accent-foreground)] active:scale-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)] sm:h-9 sm:gap-1.5 sm:px-3',
+          'inline-flex h-8 shrink-0 items-center justify-center gap-1 whitespace-nowrap rounded-full border border-[var(--accent-border)] bg-[var(--accent-soft)] text-xs font-semibold text-[var(--accent)] transition-all duration-150 hover:bg-[var(--accent)] hover:text-[var(--accent-foreground)] active:scale-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)] sm:h-9 sm:gap-1.5 sm:px-3',
+          compactMobile ? 'w-8 px-0 sm:w-auto sm:px-3' : 'px-2.5',
           className,
         )}
       >
         <Download className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-        <span className="hidden min-[350px]:inline">Install</span>
+        <span className={compactMobile ? 'hidden sm:inline' : 'hidden min-[350px]:inline'}>
+          Install
+        </span>
       </button>
     );
   }

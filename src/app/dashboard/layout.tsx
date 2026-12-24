@@ -34,7 +34,7 @@ export default async function DashboardLayout({
       : null;
 
     return (
-      <section className="relative flex min-h-[70vh] items-center justify-center overflow-hidden border-b border-[var(--glass-stroke)] px-5 py-20">
+      <section className="relative flex min-h-[70vh] items-center justify-center overflow-hidden border-b border-[var(--glass-stroke)] px-4 py-10 sm:px-5 sm:py-20">
         <div className="liquid-card max-w-md p-8 text-center">
           <ShieldAlert className="mx-auto h-8 w-8 text-red-500" aria-hidden="true" />
           <h1 className="mt-4 font-serif text-2xl font-medium text-[var(--text-primary)]">

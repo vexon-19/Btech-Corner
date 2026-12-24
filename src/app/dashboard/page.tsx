@@ -44,24 +44,24 @@ export default async function StudentDashboardPage() {
     <div className="space-y-6">
       {/* Welcome & Profile Summary Banner */}
       <PopIn immediate scale={0.97}>
-        <section className="liquid-card p-6 sm:p-8">
-          <div className="flex flex-col justify-between gap-6 border-b border-[var(--glass-stroke)] pb-6 md:flex-row md:items-end">
+        <section className="liquid-card p-4 sm:p-8">
+          <div className="flex flex-col justify-between gap-4 border-b border-[var(--glass-stroke)] pb-4 sm:gap-6 sm:pb-6 md:flex-row md:items-end">
             <div>
-              <p className="font-mono text-[11px] tracking-[0.18em] uppercase text-[var(--accent)]">
-                Branch Workspace · {ctx.branch.name}
+              <p className="font-mono text-xs tracking-[0.12em] uppercase text-[var(--accent)] sm:text-[11px] sm:tracking-[0.18em]">
+                {ctx.branch.shortName} Workspace
               </p>
-              <h1 className="mt-2 font-serif text-3xl font-medium tracking-tight text-[var(--text-primary)] sm:text-4xl">
+              <h1 className="mt-1.5 font-serif text-[26px] leading-tight font-medium tracking-tight text-[var(--text-primary)] sm:mt-2 sm:text-4xl">
                 Welcome back, {firstName}.
               </h1>
-              <p className="mt-2 max-w-2xl text-sm text-[var(--text-secondary)]">
-                Your dashboard is automatically scoped to{' '}
-                <span className="font-medium text-[var(--text-primary)]">{ctx.college.name}</span>,{' '}
-                <span className="font-medium text-[var(--text-primary)]">{ctx.branch.name}</span> (
+              <p className="mt-1.5 max-w-2xl text-sm text-[var(--text-secondary)] sm:mt-2">
+                Scoped to{' '}
+                <span className="font-medium text-[var(--text-primary)]">{ctx.college.shortName}</span>,{' '}
+                <span className="font-medium text-[var(--text-primary)]">{ctx.branch.shortName}</span> (
                 {ctx.semester.label}).
               </p>
             </div>
 
-            <div className="flex flex-wrap gap-2.5">
+            <div className="flex flex-wrap gap-2 sm:gap-2.5">
               {repAssignment && (
                 <Link
                   href="/rep"
@@ -73,17 +73,17 @@ export default async function StudentDashboardPage() {
               )}
               <Link
                 href="/dashboard/upload"
-                className="inline-flex h-10 items-center gap-2 rounded-full bg-gradient-to-r from-[var(--accent)] to-[var(--accent-secondary)] px-5 text-xs font-semibold tracking-wider uppercase text-[var(--accent-foreground)] shadow-[0_8px_20px_-6px_var(--accent-glow)] transition-all duration-200 hover:-translate-y-0.5 hover:shadow-[0_14px_28px_-8px_var(--accent-glow)] active:scale-[0.965]"
+                className="inline-flex h-10 flex-1 items-center justify-center gap-2 rounded-full bg-gradient-to-r from-[var(--accent)] to-[var(--accent-secondary)] px-4 text-xs font-semibold tracking-wider uppercase text-[var(--accent-foreground)] shadow-[0_8px_20px_-6px_var(--accent-glow)] transition-all duration-200 hover:-translate-y-0.5 hover:shadow-[0_14px_28px_-8px_var(--accent-glow)] active:scale-[0.965] sm:flex-none sm:px-5"
               >
                 <Upload className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>Upload Resource</span>
+                <span>Upload</span>
               </Link>
               <Link
                 href="/ai-assistant"
-                className="inline-flex h-10 items-center gap-2 rounded-full border border-[var(--glass-stroke)] bg-[var(--glass-surface-strong)] px-4 text-xs font-semibold tracking-wider uppercase text-[var(--text-primary)] backdrop-blur-md transition-all duration-200 hover:-translate-y-0.5 hover:border-[var(--accent)] hover:text-[var(--accent)] active:scale-[0.965]"
+                className="inline-flex h-10 flex-1 items-center justify-center gap-2 rounded-full border border-[var(--glass-stroke)] bg-[var(--glass-surface-strong)] px-4 text-xs font-semibold tracking-wider uppercase text-[var(--text-primary)] backdrop-blur-md transition-all duration-200 hover:-translate-y-0.5 hover:border-[var(--accent)] hover:text-[var(--accent)] active:scale-[0.965] sm:flex-none"
               >
                 <Sparkles className="h-3.5 w-3.5 text-[var(--accent)]" aria-hidden="true" />
-                <span>AI Study Assistant</span>
+                <span>SHREE AI</span>
               </Link>
             </div>
           </div>
@@ -92,7 +92,7 @@ export default async function StudentDashboardPage() {
           <StaggerContainer
             immediate
             staggerDelay={0.05}
-            className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4"
+            className="mt-4 grid grid-cols-2 gap-3 sm:mt-6 sm:gap-4 lg:grid-cols-4"
           >
             <StaggerItem>
               <div className="h-full rounded-2xl border border-[var(--glass-stroke)] bg-[var(--glass-surface-subtle)] p-4 transition-all duration-200 hover:-translate-y-0.5 hover:border-[var(--accent-border)]">

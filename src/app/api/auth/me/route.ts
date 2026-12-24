@@ -32,7 +32,7 @@ export async function GET(request: Request) {
       { headers: AUTH_NO_STORE_HEADERS },
     );
     if (resolution.status === 'invalid') {
-      clearAllAuthCookies(res, allCookies);
+      clearAllAuthCookies(res, allCookies, { secure });
     }
     return res;
   }

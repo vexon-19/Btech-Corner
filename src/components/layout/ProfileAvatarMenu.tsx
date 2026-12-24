@@ -160,7 +160,7 @@ export function ProfileAvatarMenu({
         aria-expanded={open}
         aria-label={`Account menu for ${user.fullName}`}
         className={cn(
-          'group inline-flex items-center gap-2 rounded-full border border-[var(--glass-stroke)] bg-[var(--glass-surface-strong)] p-1 pr-2.5 shadow-[var(--glass-highlight),0_6px_18px_-8px_rgba(16,27,53,0.16)] backdrop-blur-xl transition-all duration-200 hover:-translate-y-0.5 hover:scale-[1.02] hover:border-[var(--accent-border)] hover:shadow-[var(--glass-highlight),var(--glass-shadow-hover)] active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]',
+          'group inline-flex items-center gap-1 rounded-full border border-[var(--glass-stroke)] bg-[var(--glass-surface-strong)] p-1 pr-1.5 shadow-[var(--glass-highlight),0_6px_18px_-8px_rgba(16,27,53,0.16)] backdrop-blur-xl transition-all duration-200 hover:-translate-y-0.5 hover:scale-[1.02] hover:border-[var(--accent-border)] hover:shadow-[var(--glass-highlight),var(--glass-shadow-hover)] active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)] sm:gap-2 sm:pr-2.5',
           open && 'border-[var(--accent)] ring-2 ring-[var(--accent-soft)]',
         )}
       >

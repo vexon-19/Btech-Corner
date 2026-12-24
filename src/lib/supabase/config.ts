@@ -115,8 +115,9 @@ export function getSiteUrl(fallbackOrigin?: string): string {
 
 export function getRequestOrigin(request: Request): string {
   const forwardedHost = request.headers.get('x-forwarded-host')?.split(',')[0]?.trim();
-  const forwardedProto = request.headers.get('x-forwarded-proto')?.split(',')[0]?.trim() || 'https';
-  if (forwardedHost) {
+  const forwardedProtoRaw = request.headers.get('x-forwarded-proto')?.split(',')[0]?.trim().toLowerCase();
+  const forwardedProto = forwardedProtoRaw === 'http' || forwardedProtoRaw === 'https' ? forwardedProtoRaw : 'https';
+  if (forwardedHost && /^[a-z0-9.-]+(?::\d{1,5})?$/i.test(forwardedHost)) {
     return `${forwardedProto}://${forwardedHost}`;
   }
   try {

@@ -6,6 +6,7 @@ import {
   ACCESS_TOKEN_COOKIE,
   AUTH_NO_STORE_HEADERS,
   clearSessionCookies,
+  shouldUseSecureCookie,
 } from '@/lib/supabase/cookies';
 import { supabaseAuthRequest } from '@/lib/supabase/rest';
 
@@ -60,18 +61,19 @@ export async function POST(request: Request) {
     }
   }
 
+  const secure = shouldUseSecureCookie(request);
   const response = NextResponse.json(
     { success: true, scope },
     { headers: AUTH_NO_STORE_HEADERS },
   );
   ssrCookiesToDelete.forEach(({ name, value, options }) => {
-    response.cookies.set(name, value, options);
+    response.cookies.set(name, value, { ...options, secure });
   });
   for (const existing of cookieStore.getAll()) {
     if (SUPABASE_AUTH_COOKIE_RE.test(existing.name)) {
-      response.cookies.set(existing.name, '', { path: '/', maxAge: 0 });
+      response.cookies.set(existing.name, '', { path: '/', maxAge: 0, sameSite: 'lax', secure });
     }
   }
-  clearSessionCookies(response);
+  clearSessionCookies(response, { secure });
   return response;
 }
