@@ -44,8 +44,31 @@ function applyNoStore(res: NextResponse): NextResponse {
   return res;
 }
 
+const CANONICAL_PRODUCTION_ORIGIN = 'https://btech-corner.vercel.app';
+const LEGACY_TEAM_ALIAS_HOSTS = new Set([
+  'btech-corner-shivanshusoni67-devs-projects.vercel.app',
+]);
+
 export async function proxy(request: NextRequest) {
   const { pathname, search } = request.nextUrl;
+  const incomingHost = (
+    request.headers.get('x-forwarded-host')?.split(',')[0]?.trim() ||
+    request.headers.get('host')?.split(':')[0]?.trim() ||
+    request.nextUrl.hostname
+  )
+    .toLowerCase()
+    .replace(/:\d+$/, '');
+
+  // Consolidate legacy Vercel team-alias visits onto the single canonical production origin
+  // so OAuth redirects, cookies, and installed Android PWAs never split across hostnames.
+  if (
+    LEGACY_TEAM_ALIAS_HOSTS.has(incomingHost) &&
+    pathname !== '/auth/callback' &&
+    !pathname.startsWith('/auth/callback/')
+  ) {
+    const canonicalUrl = new URL(`${pathname}${search}`, CANONICAL_PRODUCTION_ORIGIN);
+    return NextResponse.redirect(canonicalUrl, 308);
+  }
 
   const atMatch = pathname.match(/^\/@([a-zA-Z0-9_-]{2,32})\/?$/);
   if (atMatch) {
