@@ -203,6 +203,131 @@
   box-shadow: var(--shree-launcher-shadow);
 }
 
+/* SHREE AI Academic Markdown, KaTeX Formulas, Tables & Code Highlighting */
+.shree-markdown {
+  overflow-wrap: anywhere;
+}
+
+.shree-markdown > :first-child {
+  margin-top: 0;
+}
+
+.shree-markdown > :last-child {
+  margin-bottom: 0;
+}
+
+.shree-markdown .shree-md-list ul,
+.shree-markdown .shree-md-list ol {
+  margin-top: 0.35rem;
+  margin-bottom: 0.35rem;
+}
+
+.shree-markdown .shree-md-list ul {
+  list-style-type: circle;
+}
+
+.shree-markdown .shree-md-list ul ul {
+  list-style-type: square;
+}
+
+.shree-markdown .katex {
+  color: inherit;
+  font-size: 1.03em;
+  line-height: 1.25;
+}
+
+.shree-markdown .katex-display {
+  display: block;
+  max-width: 100%;
+  margin: 0.75rem 0;
+  padding: 0.75rem 1rem;
+  overflow-x: auto;
+  overflow-y: hidden;
+  -webkit-overflow-scrolling: touch;
+  text-align: center;
+  border-radius: 0.75rem;
+  border: 1px solid var(--shree-chip-border);
+  background-color: var(--shree-accent-soft-bg);
+  scrollbar-width: thin;
+}
+
+.shree-markdown .katex-display > .katex {
+  display: inline-block;
+  max-width: none;
+  margin: 0 auto;
+  text-align: center;
+  white-space: nowrap;
+}
+
+.shree-markdown .katex-error {
+  color: var(--shree-error-text) !important;
+  font-family: var(--font-mono);
+  font-size: 0.85em;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.shree-markdown .shree-md-table-wrap {
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: thin;
+}
+
+.shree-markdown .shree-md-table {
+  overflow-wrap: normal;
+  word-break: normal;
+}
+
+.shree-markdown .shree-md-table th,
+.shree-markdown .shree-md-table td {
+  overflow-wrap: normal;
+  word-break: normal;
+}
+
+.shree-markdown .shree-md-table td .katex {
+  font-size: 0.96em;
+  white-space: nowrap;
+}
+
+.shree-markdown .shree-md-table th,
+.shree-markdown .shree-md-table td {
+  border-right: 1px solid var(--shree-divider);
+}
+
+.shree-markdown .shree-md-table th:last-child,
+.shree-markdown .shree-md-table td:last-child {
+  border-right: 0;
+}
+
+.shree-code-pre {
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: thin;
+}
+
+.shree-code-keyword {
+  color: #c4b5fd;
+  font-weight: 500;
+}
+
+.shree-code-string {
+  color: #86efac;
+}
+
+.shree-code-number {
+  color: #fdba74;
+}
+
+.shree-code-comment {
+  color: #94a3b8;
+  font-style: italic;
+}
+
+@media (max-width: 639px) {
+  .shree-markdown .katex-display {
+    padding: 0.65rem 0.75rem;
+    font-size: 0.95em;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .shree-matte-input {
     transition: none;
